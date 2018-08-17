@@ -1,0 +1,164 @@
+from collections import OrderedDict
+
+import elasticsearch
+from flask_restful import Resource
+from flask_restful import reqparse
+from xonfig import get_option
+
+from esearch_api.user_query_parser import UserQueryString
+from esearch_api.util import ms_to_s
+
+es = elasticsearch.Elasticsearch(get_option('ES', 'URL'))
+
+
+def query_validator(q):
+    if q == '':
+        raise ValueError('Query required')
+
+    if len(q) > 50:
+        raise ValueError('Query string too long! Max 50 characters.')
+
+    parsed = UserQueryString(q)
+
+    if len(parsed.tags) > 5:
+        raise ValueError('Maximum 5 tags!')
+
+    if len(parsed.authors) > 5:
+        raise ValueError('Maximum 5 authors!')
+
+    if parsed.query_string == '':
+        raise ValueError('Parsed query is empty!')
+
+    return parsed
+
+
+class PostSearch(Resource):
+    @staticmethod
+    def make_result(doc):
+        source = doc['_source']
+
+        title_marked = None
+        body_marked = None
+
+        if 'highlight' in doc:
+            if 'title' in doc['highlight']:
+                title_marked = doc['highlight']['title'][0]
+
+            if 'body' in doc['highlight']:
+                body_marked = doc['highlight']['body'][0]
+
+        return OrderedDict([
+            ('id', source['post_id']),
+            ('author', source['author']),
+            ('permlink', source['permlink']),
+            ('category', source['category']),
+            ('children', source['children']),
+            ('author_rep', source['author_rep']),
+            ('title', source['title']),
+            ('title_marked', title_marked),
+            ('body', source['body']),
+            ('body_marked', body_marked),
+            ('img_url', source['img_url']),
+            ('created_at', source['created_at']),
+            ('tags', source['tags'])
+        ])
+
+    def get(self):
+        parser = reqparse.RequestParser(trim=True)
+        parser.add_argument('q', required=True, type=query_validator, location=['args', 'json'])
+        parser.add_argument('sort', choices=('reputation', 'newest', 'relevance'), default='reputation',
+                            location=['args', 'json'])
+        parser.add_argument('scroll_id', default='', location=['args', 'json'])
+        args = parser.parse_args()
+
+        scroll_id = args['scroll_id']
+
+        # parsed query
+        query = args['q']
+
+        # setup filters
+        must_filters = [
+            {'term': {'depth': 0}},
+        ]
+
+        # append tag filters
+        for tag in query.tags:
+            must_filters.append({"term": {'tags': tag}})
+
+        # append author filters
+        for author in query.authors:
+            must_filters.append({"term": {'author': author}})
+
+        # setup sort
+        if args['sort'] == 'reputation':
+            sort = {
+                "author_rep": {
+                    "order": "desc"
+                }
+            }
+        elif args['sort'] == 'newest':
+            sort = {
+                "created_at": {
+                    "order": "desc"
+                }
+            }
+        else:
+            sort = {}
+
+        query_body = {
+            "query": {
+                "bool": {
+                    "must": {
+                        "query_string": {
+                            "fields": [
+                                "title",
+                                "body"
+                            ],
+                            "query": query.query_string
+                        }
+                    },
+
+                    "filter": {
+                        "bool": {
+                            "must": [
+                                must_filters
+                            ]
+                        }
+                    }
+
+                }
+            },
+            "highlight": {
+                "pre_tags": ["<mark>"],
+                "post_tags": ["</mark>"],
+                "fields": [{
+                    "title": {"fragment_size": 60, "number_of_fragments": 1}
+                }, {
+                    "body": {"fragment_size": 400, "number_of_fragments": 1}
+                }]
+            },
+            "sort": sort
+        }
+
+        res = es.search(index=get_option('ES', 'INDEX'), body=query_body, scroll='5m', size=20)
+
+        if scroll_id:
+            try:
+                res = es.scroll(scroll_id, scroll='5m')
+            except elasticsearch.exceptions.NotFoundError:
+                pass
+
+        took = ms_to_s(res['took'])
+        total_hits = res['hits']['total']
+
+        results = []
+
+        for hit in res['hits']['hits']:
+            results.append(self.make_result(hit))
+
+        rv = OrderedDict([('took', took), ('hits', total_hits), ('results', results)])
+
+        if total_hits > 0:
+            rv['scroll_id'] = res['_scroll_id']
+
+        return rv, 200
