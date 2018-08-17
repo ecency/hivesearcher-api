@@ -1,0 +1,12 @@
+__pycache__
+
+venv
+.idea
+*.pyc
+.DS_Store
+
+config.ini
+config.development.ini
+
+*.log
+*.sock

@@ -1,0 +1,32 @@
+#!/bin/bash
+
+PWD_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+BASE_DIR="$PWD_DIR/../"
+SRC_DIR="$PWD_DIR/../src"
+VENVDIR="$PWD_DIR/../venv"
+
+cd $VENVDIR
+source bin/activate
+
+export PYTHONPATH=$SRC_DIR
+
+cd "$SRC_DIR/esearch_api"
+
+NAME="api"
+SOCKFILE="$BASE_DIR/api.sock"
+ERROR_LOG_FILE="$BASE_DIR/api.log"
+
+# Create the run directory if it doesn't exist
+RUNDIR=$(dirname $SOCKFILE)
+test -d $RUNDIR || mkdir -p $RUNDIR
+
+NUM_WORKERS=8
+TIMEOUT=20
+
+# Start your unicorn
+exec gunicorn api:app  --chdir '../../'  -b 127.0.0.1:5001 \
+  --name $NAME \
+  --workers $NUM_WORKERS \
+  --error-logfile $ERROR_LOG_FILE \
+  --bind=unix:$SOCKFILE
