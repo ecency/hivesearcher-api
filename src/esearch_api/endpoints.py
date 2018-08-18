@@ -80,7 +80,7 @@ class PostSearch(Resource):
     def post(self):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
-        parser.add_argument('sort', choices=('reputation', 'newest', 'relevance'), default='reputation',
+        parser.add_argument('sort', choices=('reputation', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
