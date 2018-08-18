@@ -128,7 +128,8 @@ class PostSearch(Resource):
                                 "title",
                                 "body_sanitized"
                             ],
-                            "query": query.query_string
+                            "query": query.query_string,
+                            "default_operator": "AND"
                         }
                     },
 
@@ -146,9 +147,9 @@ class PostSearch(Resource):
                 "pre_tags": ["<mark>"],
                 "post_tags": ["</mark>"],
                 "fields": [{
-                    "title": {"fragment_size": 40, "number_of_fragments": 1}
+                    "title": {"fragment_size": 100, "number_of_fragments": 1}
                 }, {
-                    "body_sanitized": {"fragment_size": 120, "number_of_fragments": 1}
+                    "body_sanitized": {"fragment_size": 300, "number_of_fragments": 1}
                 }]
             },
             "sort": sort
