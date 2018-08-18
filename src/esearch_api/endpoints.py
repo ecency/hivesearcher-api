@@ -9,11 +9,12 @@ from esearch_api.auth import authenticate
 from esearch_api.user_query_parser import UserQueryString
 from esearch_api.util import ms_to_s
 
+ES_URL = get_option('ES', 'URL')
 ES_INDEX_NAME = get_option('ES', 'INDEX')
 RESULT_PAGE_SIZE = 20
 SCROLL_LIFETIME = '5m'
 
-es = elasticsearch.Elasticsearch(get_option('ES', 'URL'))
+es = elasticsearch.Elasticsearch(ES_URL)
 
 
 def query_validator(q):
