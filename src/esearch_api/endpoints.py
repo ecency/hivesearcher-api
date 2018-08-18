@@ -125,8 +125,7 @@ class PostSearch(Resource):
                     "must": {
                         "query_string": {
                             "fields": [
-                                "title",
-                                "body_sanitized"
+                                "searchable"
                             ],
                             "query": query.query_string,
                             "default_operator": "AND"
@@ -144,6 +143,7 @@ class PostSearch(Resource):
                 }
             },
             "highlight": {
+                "require_field_match": "false",
                 "pre_tags": ["<mark>"],
                 "post_tags": ["</mark>"],
                 "fields": [{
