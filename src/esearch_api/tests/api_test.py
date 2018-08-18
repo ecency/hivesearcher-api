@@ -1,0 +1,144 @@
+import json
+import unittest
+import os
+
+from esearch_api.api import app
+
+
+class ApiTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app.testing = True
+
+        cls.app = app.test_client()
+
+        this_dir = os.path.abspath(os.path.dirname(__file__))
+
+        with open(os.path.join(this_dir, '..', '..', '..', 'tokens.json'), 'r') as fh:
+            tokens = json.loads(fh.read())
+            fh.close()
+            cls.auth_token = tokens[0]
+
+    def test_00(self):
+        """
+        Should raise 400. Requires auth.
+        """
+        rv = self.app.post('/post-search',
+                           data=json.dumps(dict(q='lorem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_01(self):
+        """
+        Should raise 401. Wrong token sent.
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization='123132oeoo'),
+                           data=json.dumps(dict(q='lorem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 401)
+
+    def test_02(self):
+        """
+        Should raise 400. Empty query sent.
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_03(self):
+        """
+        Should raise 400. Query will be empty after parse.
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='author:talhasch tag:esteem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_04(self):
+        """
+        Should raise 400. Query will be empty after parse.
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='author:talhasch tag:esteem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_05(self):
+        """
+        Should raise 400. Invalid sort
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem', sort='foo')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_06(self):
+        """
+        Should raise 400. Long query
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='l' * 51)),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_07(self):
+        """
+        Should raise 400. Too much authors
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem author:lorem,foo,bar,baz,gaz author:lolo')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_08(self):
+        """
+        Should raise 400. Too much tags
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem tag:lorem,foo,bar,baz,gaz tag:lolo')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_09(self):
+        """
+        Scroll test
+        """
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='my author:dunsky tag:esteem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        scroll_id = rv_json['scroll_id']
+        first_id = rv_json['results'][0]['id']
+
+        rv = self.app.post('/post-search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='my author:dunsky tag:esteem', scroll_id=scroll_id)),
+                           content_type='application/json')
+
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        first_id_2 = rv_json['results'][0]['id']
+
+        self.assertNotEqual(first_id, first_id_2)
