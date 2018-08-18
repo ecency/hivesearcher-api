@@ -5,6 +5,7 @@ from flask_restful import Resource
 from flask_restful import reqparse
 from xonfig import get_option
 
+from esearch_api.auth import authenticate
 from esearch_api.user_query_parser import UserQueryString
 from esearch_api.util import ms_to_s
 
@@ -33,6 +34,8 @@ def query_validator(q):
 
 
 class PostSearch(Resource):
+    method_decorators = [authenticate]
+
     @staticmethod
     def make_result(doc):
         source = doc['_source']
@@ -63,12 +66,12 @@ class PostSearch(Resource):
             ('tags', source['tags'])
         ])
 
-    def get(self):
+    def post(self):
         parser = reqparse.RequestParser(trim=True)
-        parser.add_argument('q', required=True, type=query_validator, location=['args', 'json'])
+        parser.add_argument('q', required=True, type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('reputation', 'newest', 'relevance'), default='reputation',
-                            location=['args', 'json'])
-        parser.add_argument('scroll_id', default='', location=['args', 'json'])
+                            location=['json'])
+        parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
 
         scroll_id = args['scroll_id']

@@ -35,7 +35,6 @@ class UserQueryString(object):
 
     def __init__(self, query_string, allow_all=False):
         assert type(query_string) == str
-
         assert type(allow_all) == bool
 
         self.query_string = query_string

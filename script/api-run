@@ -11,7 +11,7 @@ source bin/activate
 
 export PYTHONPATH=$SRC_DIR
 
-cd "$SRC_DIR/esearch_api"
+cd "$SRC_DIR/esearch_api/src"
 
 NAME="api"
 SOCKFILE="$BASE_DIR/api.sock"
