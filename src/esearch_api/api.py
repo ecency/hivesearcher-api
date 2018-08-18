@@ -21,7 +21,7 @@ def __api_setup():
 
     from esearch_api.endpoints import PostSearch
     api = Api(app)
-    api.add_resource(PostSearch, '/post-search')
+    api.add_resource(PostSearch, '/search')
 
 
 def __run_dev_server():
