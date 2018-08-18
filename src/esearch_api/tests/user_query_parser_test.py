@@ -1,20 +1,11 @@
 import unittest
-from user_query_parser import UserQueryString
-from util import ms_to_s
 
-
-class UtilCase(unittest.TestCase):
-    def test_ms_2_s(self):
-        """
-        Should convert milliseconds to seconds
-        """
-
-        self.assertEqual(ms_to_s(9), 0.009)
-        self.assertEqual(ms_to_s(50), 0.050)
+from esearch_api.user_query_parser import UserQueryString
 
 
 class UserQueryStringCase(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         pass
 
     def test_query_string(self):
@@ -69,7 +60,3 @@ class UserQueryStringCase(unittest.TestCase):
         s = UserQueryString(q)
 
         self.assertEqual(s.query_string, 'lorem\&ipsum dolor\^ sit \!amet lepresum \*')
-
-
-if __name__ == '__main__':
-    unittest.main()
