@@ -1,6 +1,8 @@
 from collections import OrderedDict
 
 import elasticsearch
+import pytz
+from dateutil import parser as date_parser
 from flask_restful import Resource
 from flask_restful import reqparse
 from xonfig import get_option
@@ -43,6 +45,10 @@ class PostSearch(Resource):
 
     @staticmethod
     def make_result(doc):
+
+        def format_date(str_date):
+            return date_parser.parse(str_date).replace(tzinfo=pytz.utc).isoformat()
+
         source = doc['_source']
 
         title_marked = None
@@ -67,7 +73,7 @@ class PostSearch(Resource):
             ('body', source['body']),
             ('body_marked', body_marked),
             ('img_url', source['img_url']),
-            ('created_at', source['created_at']),
+            ('created_at', format_date(source['created_at'])),
             ('tags', source['tags'])
         ])
 
