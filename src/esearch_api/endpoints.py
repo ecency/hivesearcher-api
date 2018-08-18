@@ -9,6 +9,10 @@ from esearch_api.auth import authenticate
 from esearch_api.user_query_parser import UserQueryString
 from esearch_api.util import ms_to_s
 
+ES_INDEX_NAME = get_option('ES', 'INDEX')
+RESULT_PAGE_SIZE = 20
+SCROLL_LIFETIME = '5m'
+
 es = elasticsearch.Elasticsearch(get_option('ES', 'URL'))
 
 
@@ -143,11 +147,11 @@ class PostSearch(Resource):
             "sort": sort
         }
 
-        res = es.search(index=get_option('ES', 'INDEX'), body=query_body, scroll='5m', size=20)
+        res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
 
         if scroll_id:
             try:
-                res = es.scroll(scroll_id, scroll='5m')
+                res = es.scroll(scroll_id, scroll=SCROLL_LIFETIME)
             except elasticsearch.exceptions.NotFoundError:
                 pass
 
@@ -161,7 +165,7 @@ class PostSearch(Resource):
 
         rv = OrderedDict([('took', took), ('hits', total_hits), ('results', results)])
 
-        if total_hits > 0:
+        if total_hits > RESULT_PAGE_SIZE:
             rv['scroll_id'] = res['_scroll_id']
 
         return rv, 200

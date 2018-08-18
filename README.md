@@ -10,6 +10,13 @@ Install python requirements from requirements.txt `pip install -r requirements.t
 
 Make a copy from config.ini.example as config.ini `cp config.ini.example config.ini`
 
+#### Running 
+
+Run `python run.py api` to start development server. 
+
+There is gunicorn init file for production env under script/api-run.
+
+
 ### Testing
 
 Run `python run.py test` to start testing.
