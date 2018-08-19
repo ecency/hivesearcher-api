@@ -73,14 +73,18 @@ class PostSearch(Resource):
             ('body', source['body']),
             ('body_marked', body_marked),
             ('img_url', source['img_url']),
+            ('payout', source['payout']),
+            ('total_votes', source['total_votes']),
+            ('up_votes', source['up_votes']),
             ('created_at', format_date(source['created_at'])),
-            ('tags', source['tags'])
+            ('tags', source['tags']),
+            ('app', source['app'])
         ])
 
     def post(self):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
-        parser.add_argument('sort', choices=('reputation', 'newest', 'relevance'), default='relevance',
+        parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
@@ -104,12 +108,13 @@ class PostSearch(Resource):
             must_filters.append({"term": {'author': author}})
 
         # setup sort
-        if args['sort'] == 'reputation':
-            sort = {
-                "author_rep": {
-                    "order": "desc"
-                }
-            }
+        if args['sort'] == 'popularity':
+            sort = [
+                {"payout": {"order": "desc"}},
+                {"up_votes": {"order": "desc"}},
+                {"children": {"order": "desc"}},
+                {"author_rep": {"order": "desc"}}
+            ]
         elif args['sort'] == 'newest':
             sort = {
                 "created_at": {
@@ -149,13 +154,18 @@ class PostSearch(Resource):
                 "fields": [{
                     "title": {"fragment_size": 100, "number_of_fragments": 1}
                 }, {
-                    "body_sanitized": {"fragment_size": 300, "number_of_fragments": 1}
+                    "body_sanitized": {"fragment_size": 200, "number_of_fragments": 1}
                 }]
             },
             "sort": sort
         }
 
-        res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
+        try:
+            res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
+        except elasticsearch.ElasticsearchException:
+            # Return empty when an error occured
+            rv = OrderedDict([('took', 1), ('hits', 0), ('results', [])])
+            return rv, 200
 
         if scroll_id:
             try:
@@ -173,7 +183,7 @@ class PostSearch(Resource):
 
         rv = OrderedDict([('took', took), ('hits', total_hits), ('results', results)])
 
-        if total_hits > RESULT_PAGE_SIZE:
+        if len(results) >= RESULT_PAGE_SIZE:
             rv['scroll_id'] = res['_scroll_id']
 
         return rv, 200

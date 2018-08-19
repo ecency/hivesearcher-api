@@ -56,7 +56,7 @@ class UserQueryStringCase(unittest.TestCase):
         """
         Should escape special characters
         """
-        q = 'lorem&ipsum dolor^ sit !amet lepresum *'
+        q = 'lorem&ipsum dolor^ sit !amet lepresum'
         s = UserQueryString(q)
 
-        self.assertEqual(s.query_string, 'lorem\&ipsum dolor\^ sit \!amet lepresum \*')
+        self.assertEqual(s.query_string, 'lorem\&ipsum dolor\^ sit \!amet lepresum')

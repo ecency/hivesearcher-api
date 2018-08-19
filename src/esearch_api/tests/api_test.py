@@ -23,7 +23,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Requires auth.
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            data=json.dumps(dict(q='lorem')),
                            content_type='application/json')
 
@@ -33,7 +33,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 401. Wrong token sent.
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization='123132oeoo'),
                            data=json.dumps(dict(q='lorem')),
                            content_type='application/json')
@@ -44,7 +44,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Empty query sent.
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='')),
                            content_type='application/json')
@@ -55,7 +55,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Query will be empty after parse.
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='author:talhasch tag:esteem')),
                            content_type='application/json')
@@ -66,7 +66,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Query will be empty after parse.
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='author:talhasch tag:esteem')),
                            content_type='application/json')
@@ -77,7 +77,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Invalid sort
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='lorem', sort='foo')),
                            content_type='application/json')
@@ -88,7 +88,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Long query
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='l' * 51)),
                            content_type='application/json')
@@ -99,7 +99,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Too much authors
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='lorem author:lorem,foo,bar,baz,gaz author:lolo')),
                            content_type='application/json')
@@ -110,7 +110,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Should raise 400. Too much tags
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='lorem tag:lorem,foo,bar,baz,gaz tag:lolo')),
                            content_type='application/json')
@@ -121,7 +121,7 @@ class ApiTestCase(unittest.TestCase):
         """
         Scroll test
         """
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='my author:dunsky tag:esteem')),
                            content_type='application/json')
@@ -133,7 +133,7 @@ class ApiTestCase(unittest.TestCase):
         scroll_id = rv_json['scroll_id']
         first_id = rv_json['results'][0]['id']
 
-        rv = self.app.post('/post-search',
+        rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='my author:dunsky tag:esteem', scroll_id=scroll_id)),
                            content_type='application/json')

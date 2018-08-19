@@ -8,7 +8,6 @@ class UserQueryString(object):
     @staticmethod
     def escape_special(term):
         es_escape_rules = {
-            '*': r'\*',
             '&': r'\&',
             '|': r'\|',
             '!': r'\!',
@@ -33,12 +32,10 @@ class UserQueryString(object):
         term = term.replace('\\', r'\\')
         return "".join([nextStr for nextStr in es_escaped_seq(term)])
 
-    def __init__(self, query_string, allow_all=False):
+    def __init__(self, query_string):
         assert type(query_string) == str
-        assert type(allow_all) == bool
 
         self.query_string = query_string
-        self.allow_all = allow_all
 
         self.authors = []
         self.tags = []
@@ -74,9 +71,6 @@ class UserQueryString(object):
             self.query_string = self.query_string.replace('  ', ' ')
 
         self.query_string = self.escape_special(self.query_string)
-
-        if self.query_string == '*' and not self.allow_all:
-            self.query_string = ''
 
 
 if __name__ == "__main__":
