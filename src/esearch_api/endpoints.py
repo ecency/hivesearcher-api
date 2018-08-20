@@ -133,7 +133,8 @@ class PostSearch(Resource):
                                 "searchable"
                             ],
                             "query": query.query_string,
-                            "default_operator": "AND"
+                            "default_operator": "AND",
+                            "allow_leading_wildcard": "false"
                         }
                     },
 
