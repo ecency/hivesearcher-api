@@ -90,7 +90,7 @@ class ApiTestCase(unittest.TestCase):
         """
         rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
-                           data=json.dumps(dict(q='l' * 51)),
+                           data=json.dumps(dict(q='l' * 101)),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)

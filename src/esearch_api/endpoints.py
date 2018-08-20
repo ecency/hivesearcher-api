@@ -23,7 +23,7 @@ def query_validator(q):
     if q == '':
         raise ValueError('Query required')
 
-    if len(q) > 50:
+    if len(q) > 100:
         raise ValueError('Query string too long! Max 50 characters.')
 
     parsed = UserQueryString(q)
