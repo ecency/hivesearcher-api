@@ -142,3 +142,14 @@ class ApiTestCase(unittest.TestCase):
         first_id_2 = rv_json['results'][0]['id']
 
         self.assertNotEqual(first_id, first_id_2)
+
+    def test_10(self):
+        """
+        Should raise 400. Invalid sort
+        """
+        rv = self.app.post('/search',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem', type='foo')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)

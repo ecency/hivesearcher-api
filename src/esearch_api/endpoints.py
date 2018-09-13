@@ -87,6 +87,7 @@ class PostSearch(Resource):
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
+        parser.add_argument('type', default='post', choices=('comment', 'post'), location=['json'])
         args = parser.parse_args()
 
         scroll_id = args['scroll_id']
@@ -95,9 +96,13 @@ class PostSearch(Resource):
         query = args['q']
 
         # setup filters
-        must_filters = [
-            {'term': {'depth': 0}},
-        ]
+        must_filters = []
+
+        if args['type'] == 'post':
+            must_filters.append({'range': {'depth': {'lte': 0}}})
+
+        if args['type'] == 'comment':
+            must_filters.append({'range': {'depth': {'gte': 1}}})
 
         # append tag filters
         for tag in query.tags:
@@ -106,6 +111,16 @@ class PostSearch(Resource):
         # append author filters
         for author in query.authors:
             must_filters.append({"term": {'author': author}})
+
+        query_filter = {"bool": {}}
+        if len(must_filters) > 0:
+            query_filter = {
+                "bool": {
+                    "must": [
+                        must_filters
+                    ]
+                }
+            }
 
         # setup sort
         if args['sort'] == 'popularity':
@@ -137,14 +152,7 @@ class PostSearch(Resource):
                             "allow_leading_wildcard": "false"
                         }
                     },
-
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                must_filters
-                            ]
-                        }
-                    }
+                    "filter": query_filter
 
                 }
             },
