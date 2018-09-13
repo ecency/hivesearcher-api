@@ -87,7 +87,7 @@ class PostSearch(Resource):
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
-        parser.add_argument('type', default='post', choices=('comment', 'post'), location=['json'])
+        parser.add_argument('type', default='post', choices=('all', 'comment', 'post'), location=['json'])
         args = parser.parse_args()
 
         scroll_id = args['scroll_id']

@@ -133,12 +133,14 @@ fetch(url, {
 ```
 import requests
 import pprint
+import json
+
 
 url = 'https://api.search.esteem.app/search'
 data = {'q': 'esteem'};
 headers = {'Content-Type': 'application/json', 'Authorization': '..'}
 
-resp = requests.post(url, json=data, headers=headers)
+resp = requests.post(url, json=json.dumps(data), headers=headers)
 
 pprint.pprint(resp.json())
 ```
