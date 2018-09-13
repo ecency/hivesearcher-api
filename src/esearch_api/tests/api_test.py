@@ -153,3 +153,15 @@ class ApiTestCase(unittest.TestCase):
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)
+
+    def test_11(self):
+        """
+        Stats endpoint test
+        """
+        rv = self.app.get('/stats',
+                          headers=dict(Authorization=self.auth_token),
+                          content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(type(rv_json['hits']), int)
