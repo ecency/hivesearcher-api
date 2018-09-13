@@ -196,3 +196,28 @@ class PostSearch(Resource):
             rv['scroll_id'] = res['_scroll_id']
 
         return rv, 200
+
+
+class Stats(Resource):
+    method_decorators = [authenticate]
+
+    def get(self):
+
+        query_body = {
+            'query': {
+                'match_all': {}
+            },
+            'size': 0
+        }
+
+        try:
+            res = es.search(index=ES_INDEX_NAME, body=query_body)
+        except elasticsearch.ElasticsearchException:
+            # Return empty when an error occured
+            rv = OrderedDict([('took', 1), ('hits', 0), ('count', 0)])
+            return rv, 200
+
+        total_hits = res['hits']['total']
+        rv = OrderedDict([('hits', total_hits)])
+
+        return rv, 200
