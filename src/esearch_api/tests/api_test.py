@@ -97,11 +97,11 @@ class ApiTestCase(unittest.TestCase):
 
     def test_07(self):
         """
-        Should raise 400. Too much authors
+        Should raise 400. Wrong type
         """
         rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
-                           data=json.dumps(dict(q='lorem author:lorem,foo,bar,baz,gaz author:lolo')),
+                           data=json.dumps(dict(q='lorem type:foo')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)
@@ -145,11 +145,11 @@ class ApiTestCase(unittest.TestCase):
 
     def test_10(self):
         """
-        Should raise 400. Invalid sort
+        Paged search. Should raise 400. Invalid page
         """
-        rv = self.app.post('/search',
+        rv = self.app.post('/search-paged',
                            headers=dict(Authorization=self.auth_token),
-                           data=json.dumps(dict(q='lorem', type='foo')),
+                           data=json.dumps(dict(q='lorem', page=12)),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)

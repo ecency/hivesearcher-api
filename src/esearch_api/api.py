@@ -19,9 +19,10 @@ def __flask_setup():
 def __api_setup():
     global app
 
-    from esearch_api.endpoints import PostSearch, Stats
+    from esearch_api.endpoints import Search, SearchPaged, Stats
     api = Api(app)
-    api.add_resource(PostSearch, '/search')
+    api.add_resource(Search, '/search')
+    api.add_resource(SearchPaged, '/search-paged')
     api.add_resource(Stats, '/stats')
 
 
