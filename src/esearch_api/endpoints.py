@@ -74,7 +74,8 @@ def make_result(doc):
         ('up_votes', source['up_votes']),
         ('created_at', format_date(source['created_at'])),
         ('tags', source['tags']),
-        ('app', source['app'])
+        ('app', source['app']),
+        ('depth', source['depth'])
     ])
 
 
