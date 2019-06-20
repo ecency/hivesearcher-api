@@ -6,6 +6,7 @@ import pytz
 from dateutil import parser as date_parser
 from flask_restful import Resource
 from flask_restful import reqparse
+from sqlalchemy import create_engine, text
 from xonfig import get_option
 
 from esearch_api.auth import authenticate
@@ -18,6 +19,9 @@ ES_URL = get_option('ES', 'URL')
 ES_INDEX_NAME = get_option('ES', 'INDEX')
 
 es = elasticsearch.Elasticsearch(ES_URL)
+
+db_url = get_option('HIVE', 'URL')
+db_engine = create_engine(db_url)
 
 
 def query_validator(q):
@@ -157,6 +161,60 @@ class SearchPaged(Resource):
         rv = OrderedDict([('took', took), ('hits', total_hits), ('pages', pages), ('results', results)])
 
         return rv, 200
+
+
+class SearchFollower(Resource):
+    method_decorators = [authenticate]
+
+    def post(self, following):
+        parser = reqparse.RequestParser(trim=True)
+        parser.add_argument('q', required=True, location=['json'])
+        args = parser.parse_args()
+
+        q = args['q']
+
+        sql = text("""
+            SELECT * FROM (
+                   SELECT
+                     t2.name, t2.display_name AS full_name, t2.reputation
+                   FROM public.hive_follows t1 
+                   LEFT JOIN hive_accounts t2 ON t1.follower = t2.id AND t2.name LIKE ( :search || '%') 
+                   WHERE t1.following = (SELECT id  FROM hive_accounts WHERE "name" = :following) AND t1.state = 1
+            ) AS drv1 WHERE name IS NOT NULL ORDER BY reputation DESC LIMIT 20
+        """)
+
+        rows = db_engine.execute(sql, following=following, search=q)
+
+        rv = [OrderedDict([('name', x.name), ('full_name', x.full_name), ('reputation', x.reputation)]) for x in rows]
+
+        return rv
+
+
+class SearchFollowing(Resource):
+    method_decorators = [authenticate]
+
+    def post(self, follower):
+        parser = reqparse.RequestParser(trim=True)
+        parser.add_argument('q', required=True, location=['json'])
+        args = parser.parse_args()
+
+        q = args['q']
+
+        sql = text("""
+            SELECT * FROM (
+                   SELECT
+                     t2.name, t2.display_name AS full_name, t2.reputation
+                   FROM public.hive_follows t1 
+                   LEFT JOIN hive_accounts t2 ON t1.following = t2.id AND t2.name LIKE ( :search || '%') 
+                   WHERE t1.follower = (SELECT id  FROM hive_accounts WHERE "name" = :follower) AND t1.state = 1
+            ) AS drv1 WHERE name IS NOT NULL ORDER BY reputation DESC LIMIT 20
+        """)
+
+        rows = db_engine.execute(sql, follower=follower, search=q)
+
+        rv = [OrderedDict([('name', x.name), ('full_name', x.full_name), ('reputation', x.reputation)]) for x in rows]
+
+        return rv
 
 
 class Stats(Resource):
