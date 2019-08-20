@@ -7,6 +7,9 @@ from flask_restful import Resource
 from xonfig import get_option
 
 from esearch_api.auth import authenticate
+from esearch_api.util import assert_env_vars
+
+assert_env_vars('ES_URI', 'ES_INDEX')
 
 ES_URL = get_option('ES', 'URL')
 ES_INDEX_NAME = get_option('ES', 'INDEX')

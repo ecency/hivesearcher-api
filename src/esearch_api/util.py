@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 
 import pytz
@@ -9,3 +10,9 @@ def ms_to_s(ms):
 
 def now_utc():
     return datetime.utcnow().replace(tzinfo=pytz.utc)
+
+
+def assert_env_vars(*args):
+    for a in args:
+        if os.environ.get(a) is None:
+            raise AssertionError('{} environment variable required'.format(a))

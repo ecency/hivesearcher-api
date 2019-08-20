@@ -1,4 +1,5 @@
 import math
+import os
 from collections import OrderedDict
 
 import elasticsearch
@@ -6,22 +7,20 @@ import pytz
 from dateutil import parser as date_parser
 from flask_restful import Resource
 from flask_restful import reqparse
-from sqlalchemy import create_engine
-from xonfig import get_option
 
 from esearch_api.auth import authenticate
 from esearch_api.constants import RESULT_PAGE_SIZE, SCROLL_LIFETIME
 from esearch_api.query_maker import make_query_body
 from esearch_api.user_query_parser import UserQueryString
+from esearch_api.util import assert_env_vars
 from esearch_api.util import ms_to_s
 
-ES_URL = get_option('ES', 'URL')
-ES_INDEX_NAME = get_option('ES', 'INDEX')
+assert_env_vars('ES_URI', 'ES_INDEX')
 
-es = elasticsearch.Elasticsearch(ES_URL)
+ES_URI = os.environ.get('ES_URI')
+ES_INDEX_NAME = os.environ.get('ES_INDEX')
 
-db_url = get_option('HIVE', 'URL')
-db_engine = create_engine(db_url)
+es = elasticsearch.Elasticsearch(ES_URI)
 
 
 def query_validator(q):

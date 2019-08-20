@@ -1,13 +1,16 @@
+import os
 from collections import OrderedDict
 
 from flask_restful import Resource
 from flask_restful import reqparse
 from sqlalchemy import create_engine, text
-from xonfig import get_option
 
 from esearch_api.auth import authenticate
+from esearch_api.util import assert_env_vars
 
-db_url = get_option('HIVE', 'URL')
+assert_env_vars('HIVE_DB_URI')
+
+db_url = os.environ.get('HIVE_DB_URI')
 db_engine = create_engine(db_url)
 
 
