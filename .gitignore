@@ -12,3 +12,5 @@ config.development.ini
 *.sock
 
 tokens.json
+
+env.sh
