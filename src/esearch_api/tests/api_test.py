@@ -145,6 +145,20 @@ class ApiTestCase(unittest.TestCase):
 
     def test_10(self):
         """
+        Paged search.
+        """
+        rv = self.app.post('/search-paged',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        self.assertEqual('hits' in rv_json, True)
+
+    def test_11(self):
+        """
         Paged search. Should raise 400. Invalid page
         """
         rv = self.app.post('/search-paged',
@@ -154,7 +168,7 @@ class ApiTestCase(unittest.TestCase):
 
         self.assertEqual(rv.status_code, 400)
 
-    def test_11(self):
+    def test_12(self):
         """
         Stats endpoint test
         """
