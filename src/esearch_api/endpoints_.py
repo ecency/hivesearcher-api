@@ -83,6 +83,7 @@ def make_result(doc):
     ])
 
 
+"""
 class Search(Resource):
     method_decorators = [authenticate]
 
@@ -126,8 +127,9 @@ class Search(Resource):
             rv['scroll_id'] = res['_scroll_id']
 
         return rv, 200
+"""
 
-
+"""
 class SearchPaged(Resource):
     method_decorators = [authenticate]
 
@@ -161,8 +163,9 @@ class SearchPaged(Resource):
         rv = OrderedDict([('took', took), ('hits', total_hits), ('pages', pages), ('results', results)])
 
         return rv, 200
+"""
 
-
+'''
 class SearchFollower(Resource):
     method_decorators = [authenticate]
 
@@ -188,8 +191,9 @@ class SearchFollower(Resource):
         rv = [OrderedDict([('name', x.name), ('full_name', x.full_name), ('reputation', x.reputation)]) for x in rows]
 
         return rv
+'''
 
-
+'''
 class SearchFollowing(Resource):
     method_decorators = [authenticate]
 
@@ -215,8 +219,9 @@ class SearchFollowing(Resource):
         rv = [OrderedDict([('name', x.name), ('full_name', x.full_name), ('reputation', x.reputation)]) for x in rows]
 
         return rv
+'''
 
-
+""""
 class SearchPath(Resource):
     method_decorators = [authenticate]
 
@@ -227,13 +232,15 @@ class SearchPath(Resource):
 
         q = args['q']
 
-        sql = text('''SELECT "path" from path_index WHERE "path" LIKE ( :search || '%')  ORDER BY created_at DESC LIMIT 20''')
+        sql = text(
+            '''SELECT "path" from path_index WHERE "path" LIKE ( :search || '%')  ORDER BY created_at DESC LIMIT 20''')
 
         rows = db_engine.execute(sql, search=q)
 
         rv = [x.path for x in rows]
 
         return rv
+"""
 
 
 class Stats(Resource):
