@@ -16,11 +16,17 @@ class Package(Base):
 
     name = Column('name', String, nullable=False)
 
-    daily_limit = Column('daily_limit', SmallInteger)
+    price = Column('price', Integer)
+
+    request_limit = Column('request_limit', SmallInteger)
 
     auto_approve = Column('auto_approve', SmallInteger, default=0, nullable=False)
 
-    expires_in = Column('expires_in', SmallInteger, default=API_KEY_EXPIRES, nullable=False)
+    list_flag = Column('list_flag', SmallInteger, default=1)
+
+    def __init__(self, p_id, name):
+        self.id = p_id
+        self.name = name
 
 
 class ApiKey(Base):
@@ -36,7 +42,7 @@ class ApiKey(Base):
 
     created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
 
-    expires = Column('expires', DateTime(timezone=True), nullable=False)
+    expires = Column('expires', DateTime(timezone=True))
 
 
 class ApiLog(Base):
