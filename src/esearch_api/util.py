@@ -16,3 +16,12 @@ def assert_env_vars(*args):
     for a in args:
         if os.environ.get(a) is None:
             raise AssertionError('{} environment variable required'.format(a))
+
+
+def random_alphanum(length):
+    import string
+    import random
+
+    chars = string.ascii_letters + string.digits
+
+    return ''.join((random.choice(chars)) for x in range(length))

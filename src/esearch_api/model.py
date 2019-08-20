@@ -2,11 +2,15 @@ from sqlalchemy import (Column, String, DateTime, Integer, BigInteger, SmallInte
 from sqlalchemy.ext.declarative import declarative_base
 
 from esearch_api.constants import *
-from esearch_api.util import now_utc
+from esearch_api.util import now_utc, random_alphanum
 
 __all__ = ['Base', 'Package', 'ApiKey', 'ApiLog']
 
 Base = declarative_base()
+
+
+def gen_token():
+    return random_alphanum(60)
 
 
 class Package(Base):
@@ -36,7 +40,7 @@ class ApiKey(Base):
 
     package = Column('package', BigInteger, ForeignKey('packages.id'), nullable=False)
 
-    token = Column('token', String, nullable=False)
+    token = Column('token', String, nullable=False, default=gen_token)
 
     status = Column('approved', SmallInteger, default=API_KEY_STATUS_NEW, nullable=False)
 
