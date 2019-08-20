@@ -21,12 +21,12 @@ def create_data():
     session.add(package1)
 
     package2 = Package(2, 'Standard')
-    package2.price = 25
+    package2.price = 40
     package2.request_limit = 5000
     session.add(package2)
 
     package3 = Package(3, 'Plus')
-    package3.price = 40
+    package3.price = 75
     package3.request_limit = 10000
     session.add(package3)
 
