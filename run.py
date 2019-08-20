@@ -11,6 +11,8 @@ def main():
     parser = argparse.ArgumentParser(description='')
     cmd_list = (
         'api',
+        'create_db',
+        'drop_db',
         'test'
     )
 
@@ -22,6 +24,14 @@ def main():
     if cmd == 'api':
         from esearch_api.api import main
         main()
+
+    if cmd == 'create_db':
+        from esearch_api.db_tool import create_db
+        create_db()
+
+    if cmd == 'drop_db':
+        from esearch_api.db_tool import drop_db
+        drop_db()
 
     if cmd == 'test':
         from esearch_api.tests import do_tests
