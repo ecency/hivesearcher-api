@@ -1,20 +1,19 @@
+import os
 from collections import OrderedDict
 
 import elasticsearch
 
 from flask_restful import Resource
 
-from xonfig import get_option
-
 from esearch_api.auth import authenticate
 from esearch_api.util import assert_env_vars
 
 assert_env_vars('ES_URI', 'ES_INDEX')
 
-ES_URL = get_option('ES', 'URL')
-ES_INDEX_NAME = get_option('ES', 'INDEX')
+ES_URI = os.environ.get('ES_URI')
+ES_INDEX_NAME = os.environ.get('ES_INDEX')
 
-es = elasticsearch.Elasticsearch(ES_URL)
+es = elasticsearch.Elasticsearch(ES_URI)
 
 
 class Stats(Resource):

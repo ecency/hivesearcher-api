@@ -1,7 +1,6 @@
 from flask import Flask
 from flask_restful import Api
 from werkzeug.contrib.fixers import ProxyFix
-from xonfig import get_option
 
 app = None
 
@@ -11,9 +10,6 @@ def __flask_setup():
 
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app)
-
-    app.config['DEVELOPMENT'] = get_option('FLASK', 'DEVELOPMENT')
-    app.config['DEBUG'] = get_option('FLASK', 'DEBUG')
 
 
 def __api_setup():
@@ -31,6 +27,9 @@ def __api_setup():
 
 def __run_dev_server():
     global app
+
+    app.config['DEVELOPMENT'] = True
+    app.config['DEBUG'] = True
 
     app.run(host='127.0.0.1', port=8089)
 

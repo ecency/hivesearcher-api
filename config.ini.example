@@ -1,8 +1,0 @@
-
-[FLASK]
-DEVELOPMENT = False
-DEBUG = False
-
-[ES]
-URL = http://localhost:9200/
-INDEX = index_or_alias_name
