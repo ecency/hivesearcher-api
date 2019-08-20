@@ -1,10 +1,12 @@
-from sqlalchemy import (Column, String, DateTime, Integer, BigInteger, SmallInteger, ForeignKey, Index)
+from sqlalchemy import (Column, String, DateTime, Date, Integer, BigInteger, SmallInteger, JSON, ForeignKey, Index,
+                        UniqueConstraint)
 from sqlalchemy.ext.declarative import declarative_base
 
 from esearch_api.constants import *
-from esearch_api.util import now_utc, random_alphanum
+from esearch_api.util import now_utc, now_utc_date, random_alphanum
+from sqlalchemy.orm import backref, relationship
 
-__all__ = ['Base', 'Package', 'ApiKey', 'ApiLog']
+__all__ = ['Base', 'Package', 'ApiKey', 'RequestLog']
 
 Base = declarative_base()
 
@@ -32,33 +34,47 @@ class Package(Base):
         self.id = p_id
         self.name = name
 
+    def __repr__(self):
+        return self.name
+
 
 class ApiKey(Base):
     __tablename__ = 'api_keys'
 
     id = Column('id', Integer, nullable=False, primary_key=True)
 
-    package = Column('package', BigInteger, ForeignKey('packages.id'), nullable=False)
+    package_id = Column('package', BigInteger, ForeignKey('packages.id'), nullable=False)
 
-    token = Column('token', String, nullable=False, default=gen_token)
+    package = relationship(Package, backref=backref('Entry'))
 
-    status = Column('approved', SmallInteger, default=API_KEY_STATUS_NEW, nullable=False)
+    secret = Column('secret', String, nullable=False, default=gen_token)
+
+    status = Column('status', SmallInteger, default=API_KEY_STATUS_NEW, nullable=False)
 
     created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
 
     expires = Column('expires', DateTime(timezone=True))
 
+    last_seen = Column('last_seen', DateTime(timezone=True))
 
-class ApiLog(Base):
-    __tablename__ = 'api_logs'
+
+UniqueConstraint(ApiKey.secret, name='uix_api_keys_01')
+
+
+class RequestLog(Base):
+    __tablename__ = 'request_logs'
 
     id = Column('id', BigInteger, nullable=False, primary_key=True)
 
     api_key = Column('api_key', BigInteger, ForeignKey('api_keys.id'), nullable=False)
 
-    query = Column('query', String, nullable=False)
+    path = Column('path', String, nullable=False)
 
-    created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
+    json = Column('json', JSON)
+
+    date = Column('date', Date, nullable=False, default=now_utc_date)
+
+    datetime = Column('datetime', DateTime(timezone=True), nullable=False, default=now_utc)
 
 
-Index('ix_api_logs_01', ApiLog.api_key)
+Index('ix_request_logs_01', RequestLog.api_key)

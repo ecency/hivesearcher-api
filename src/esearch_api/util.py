@@ -12,6 +12,10 @@ def now_utc():
     return datetime.utcnow().replace(tzinfo=pytz.utc)
 
 
+def now_utc_date():
+    return datetime.utcnow().replace(tzinfo=pytz.utc).date()
+
+
 def assert_env_vars(*args):
     for a in args:
         if os.environ.get(a) is None:

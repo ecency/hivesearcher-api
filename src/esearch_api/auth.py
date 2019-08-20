@@ -1,7 +1,10 @@
-import json
-import os
+from flask_restful import reqparse, abort, request
+from sqlalchemy import func
 
-from flask_restful import reqparse, abort
+from esearch_api.constants import *
+from esearch_api.db import session_maker
+from esearch_api.model import ApiKey, RequestLog
+from esearch_api.util import now_utc, now_utc_date
 
 
 def authenticate(f):
@@ -11,16 +14,39 @@ def authenticate(f):
         args = parser.parse_args()
 
         if args['Authorization'] == "":
-            abort(400, message={'Authorization': 'Authorization token required'})
+            abort(400, code=16, message={'Authorization': 'Authorization token required'})
 
-        this_dir = os.path.abspath(os.path.dirname(__file__))
+        db_session = session_maker()
 
-        with open(os.path.join(this_dir, '../../tokens.json'), 'r') as fh:
-            tokens = json.loads(fh.read())
-            fh.close()
+        api_key = db_session.query(ApiKey) \
+            .filter(ApiKey.secret == args['Authorization']) \
+            .filter(ApiKey.status == API_KEY_STATUS_ON).first()
 
-        if args['Authorization'] not in tokens:
-            abort(401, message={'Authorization': 'Could not authenticate you'})
+        if api_key is None:
+            db_session.close()
+            abort(401, code=17, message={'Authorization': 'Could not authenticate you'})
+
+        request_count = db_session.query(func.count(RequestLog.id)) \
+            .filter(RequestLog.api_key == api_key.id).scalar()
+
+        request_limit = api_key.package.request_limit
+
+        if request_limit is not None and request_count >= request_limit:
+            db_session.close()
+            abort(406, code=18, message={'Limit': 'Request limit reached'})
+
+        api_key.last_seen = now_utc()
+
+        # Log request
+        log = RequestLog()
+        log.api_key = api_key.id
+        log.path = request.path
+        log.json = request.json
+        log.datetime = now_utc()
+        log.date = now_utc_date()
+        db_session.add(log)
+        db_session.commit()
+        db_session.close()
 
         return f(**kwargs)
 
