@@ -26,7 +26,7 @@ def create_data():
     session.add(package2)
 
     package3 = Package(3, 'Plus')
-    package2.price = 40
+    package3.price = 40
     package3.request_limit = 10000
     session.add(package3)
 
@@ -34,6 +34,11 @@ def create_data():
     package4.list_flag = 0
     session.add(package4)
 
+    session.commit()
+    session.close()
+    logging.info("OK")
+
 
 if __name__ == "__main__":
     create_db()
+    create_data()

@@ -6,12 +6,17 @@ assert sys.version_info[0] == 3 and sys.version_info[1] >= 5, "Python 3.5 or new
 
 os.sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), 'src')))
 
+from esearch_api.util import assert_env_vars
+
+assert_env_vars('DB_URI')
+
 
 def main():
     parser = argparse.ArgumentParser(description='')
     cmd_list = (
         'api',
         'create_db',
+        'create_data',
         'drop_db',
         'test'
     )
@@ -28,6 +33,10 @@ def main():
     if cmd == 'create_db':
         from esearch_api.db_tool import create_db
         create_db()
+
+    if cmd == 'create_data':
+        from esearch_api.db_tool import create_data
+        create_data()
 
     if cmd == 'drop_db':
         from esearch_api.db_tool import drop_db
