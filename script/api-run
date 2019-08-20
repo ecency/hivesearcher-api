@@ -6,6 +6,8 @@ BASE_DIR="$PWD_DIR/../"
 SRC_DIR="$PWD_DIR/../src"
 VENVDIR="$PWD_DIR/../venv"
 
+source "${BASE_DIR}/env.sh"
+
 cd $VENVDIR
 source bin/activate
 
