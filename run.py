@@ -22,7 +22,7 @@ def main():
     cmd = args.cmd
 
     if cmd == 'api':
-        from esearch_api.api import main
+        from esearch_api.app import main
         main()
 
     if cmd == 'create_db':
