@@ -27,7 +27,7 @@ NUM_WORKERS=8
 TIMEOUT=20
 
 # Start your unicorn
-exec gunicorn api:app  --chdir '../../'  -b 127.0.0.1:5001 \
+exec gunicorn app:app  --chdir '../../'  -b 127.0.0.1:5001 \
   --name $NAME \
   --workers $NUM_WORKERS \
   --error-logfile $ERROR_LOG_FILE \
