@@ -1,6 +1,5 @@
 import json
 import unittest
-import os
 
 from esearch_api.app import app
 from esearch_api.db_tool import create_db, create_data, drop_db
