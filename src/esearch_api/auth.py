@@ -45,6 +45,7 @@ def authenticate(f):
         log.datetime = now_utc()
         log.date = now_utc_date()
         db_session.add(log)
+
         db_session.commit()
         db_session.close()
 
