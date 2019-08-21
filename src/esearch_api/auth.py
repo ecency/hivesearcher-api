@@ -41,7 +41,10 @@ def authenticate(f):
         log = RequestLog()
         log.api_key = api_key.id
         log.path = request.path
-        log.json = request.json
+
+        if request.data not in [b'', '']:
+            log.json = request.json
+
         log.datetime = now_utc()
         log.date = now_utc_date()
         db_session.add(log)

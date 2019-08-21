@@ -1,9 +1,14 @@
 import unittest
 
+from esearch_api.db import enable_test_mode
+
+enable_test_mode()
+
 from .user_query_parser_test import UserQueryStringCase
 from .query_maker import QueryMakerCase
 from .util_test import UtilTestCase
 from .api_test import ApiTestCase
+
 
 
 def make_suite():
