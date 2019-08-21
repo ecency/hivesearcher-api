@@ -5,12 +5,7 @@ venv
 *.pyc
 .DS_Store
 
-config.ini
-config.development.ini
-
 *.log
 *.sock
-
-tokens.json
 
 env.sh
