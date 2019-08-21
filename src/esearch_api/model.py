@@ -47,6 +47,8 @@ class ApiKey(Base):
 
     package = relationship(Package, backref=backref('Entry'))
 
+    label = Column('label', String)
+
     secret = Column('secret', String, nullable=False, default=gen_token)
 
     status = Column('status', SmallInteger, default=API_KEY_STATUS_NEW, nullable=False)
