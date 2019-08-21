@@ -38,7 +38,7 @@ def authenticate(f):
         api_key.last_seen = now_utc()
 
         # Don't log some paths
-        if request.path in ['/stats']:
+        if request.path not in ['/stats']:
             # Log request
             log = RequestLog()
             log.api_key = api_key.id
