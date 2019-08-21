@@ -16,7 +16,7 @@ db_engine = create_engine(db_url)
 class SearchPath(Resource):
     method_decorators = [authenticate]
 
-    def post(self):
+    def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, location=['json'])
         args = parser.parse_args()

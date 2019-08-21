@@ -15,7 +15,7 @@ def __flask_setup():
 def __api_setup():
     global app
 
-    from esearch_api.endpoints import Search, SearchPaged, SearchFollower, SearchFollowing, SearchPath, Stats
+    from esearch_api.endpoints import Search, SearchPaged, SearchFollower, SearchFollowing, SearchPath, Stats, State
     api = Api(app)
     api.add_resource(Search, '/search')
     api.add_resource(SearchPaged, '/search-paged')
@@ -23,6 +23,7 @@ def __api_setup():
     api.add_resource(SearchFollowing, '/search-following/<follower>')
     api.add_resource(SearchPath, '/search-path')
     api.add_resource(Stats, '/stats')
+    api.add_resource(State, '/state')
 
 
 def __run_dev_server():

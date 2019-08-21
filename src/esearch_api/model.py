@@ -79,4 +79,4 @@ class RequestLog(Base):
     datetime = Column('datetime', DateTime(timezone=True), nullable=False, default=now_utc)
 
 
-Index('ix_request_logs_01', RequestLog.api_key)
+Index('ix_request_logs_01', RequestLog.api_key, RequestLog.date.asc())

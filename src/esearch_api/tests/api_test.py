@@ -198,4 +198,69 @@ class ApiTestCase(unittest.TestCase):
 
         self.assertEqual(rv.status_code, 200)
         rv_json = json.loads(rv.data.decode('utf-8'))
-        # self.assertEqual(type(rv_json['hits']), int)
+        self.assertEqual(type(rv_json['hits']), int)
+
+    def test_13(self):
+        """
+        State endpoint test
+        """
+        rv = self.app.get('/state',
+                          headers=dict(Authorization=self.auth_token),
+                          content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(rv_json['request_count'], 11)
+        self.assertEqual(rv_json['request_limit'], 400)
+
+    def test_14(self):
+        """
+        Search follower
+        """
+        rv = self.app.post('/search-follower/talhasch',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(type(rv_json), list)
+
+    def test_15(self):
+        """
+        Search following
+        """
+        rv = self.app.post('/search-following/talhasch',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(type(rv_json), list)
+
+    def test_16(self):
+        """
+        Search path
+        """
+        rv = self.app.post('/search-path',
+                           headers=dict(Authorization=self.auth_token),
+                           data=json.dumps(dict(q='lorem/ipsum')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(type(rv_json), list)
+
+    def test_17(self):
+        """
+        State endpoint test
+        """
+        rv = self.app.get('/state',
+                          headers=dict(Authorization=self.auth_token),
+                          content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+        self.assertEqual(rv_json['request_count'], 14)
+        self.assertEqual(rv_json['request_limit'], 400)

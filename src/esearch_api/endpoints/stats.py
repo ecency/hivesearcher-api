@@ -19,7 +19,7 @@ es = elasticsearch.Elasticsearch(ES_URI)
 class Stats(Resource):
     method_decorators = [authenticate]
 
-    def get(self):
+    def get(self, **kwargs):
 
         query_body = {
             'query': {

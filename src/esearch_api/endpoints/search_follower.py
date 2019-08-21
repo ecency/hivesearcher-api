@@ -17,7 +17,7 @@ db_engine = create_engine(db_url)
 class SearchFollower(Resource):
     method_decorators = [authenticate]
 
-    def post(self, following):
+    def post(self, following, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, location=['json'])
         args = parser.parse_args()

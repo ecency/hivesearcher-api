@@ -85,7 +85,7 @@ def make_result(doc):
 class Search(Resource):
     method_decorators = [authenticate]
 
-    def post(self):
+    def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
@@ -129,7 +129,7 @@ class Search(Resource):
 class SearchPaged(Resource):
     method_decorators = [authenticate]
 
-    def post(self):
+    def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',

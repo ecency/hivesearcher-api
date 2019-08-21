@@ -27,7 +27,9 @@ def authenticate(f):
             abort(401, code=17, message={'Authorization': 'Could not authenticate you'})
 
         request_count = db_session.query(func.count(RequestLog.id)) \
-            .filter(RequestLog.api_key == api_key.id).scalar()
+            .filter(RequestLog.api_key == api_key.id) \
+            .filter(RequestLog.date == now_utc_date()) \
+            .scalar()
 
         request_limit = api_key.package.request_limit
 
@@ -38,7 +40,7 @@ def authenticate(f):
         api_key.last_seen = now_utc()
 
         # Don't log some paths
-        if request.path not in ['/stats']:
+        if request.path not in ['/stats', '/state']:
             # Log request
             log = RequestLog()
             log.api_key = api_key.id
@@ -53,6 +55,9 @@ def authenticate(f):
 
         db_session.commit()
         db_session.close()
+
+        kwargs['request_count'] = request_count
+        kwargs['request_limit'] = request_limit
 
         return f(**kwargs)
 
