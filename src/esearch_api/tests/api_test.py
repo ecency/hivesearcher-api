@@ -29,15 +29,6 @@ class ApiTestCase(unittest.TestCase):
         db_session.add(key)
         db_session.commit()
 
-        """
-        this_dir = os.path.abspath(os.path.dirname(__file__))
-
-        with open(os.path.join(this_dir, '..', '..', '..', 'tokens.json'), 'r') as fh:
-            tokens = json.loads(fh.read())
-            fh.close()
-            cls.auth_token = tokens[0]
-        """
-
     def test_00(self):
         """
         Should raise 400. Requires auth.
