@@ -9,7 +9,8 @@ class State(Resource):
     def get(self, **kwargs):
         rv = {
             'request_count': kwargs['request_count'],
-            'request_limit': kwargs['request_limit']
+            'request_limit': kwargs['request_limit'],
+            'key_expires': kwargs['key_expires']
         }
 
         return rv, 200

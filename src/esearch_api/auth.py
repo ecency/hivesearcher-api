@@ -54,10 +54,12 @@ def authenticate(f):
             db_session.add(log)
 
         db_session.commit()
-        db_session.close()
 
         kwargs['request_count'] = request_count
         kwargs['request_limit'] = request_limit
+        kwargs['key_expires'] = api_key.expires.isoformat() if api_key.expires is not None else None
+
+        db_session.close()
 
         return f(**kwargs)
 
