@@ -60,6 +60,8 @@ class ApiKey(Base):
 
     last_payment_id = Column('last_payment_id', Integer)
 
+    total_payments = Column('total_payments', Integer, nullable=False, default=0)
+
 
 UniqueConstraint(ApiKey.secret, name='uix_api_keys_01')
 UniqueConstraint(ApiKey.payment_key, name='uix_api_keys_02')

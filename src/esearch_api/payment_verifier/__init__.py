@@ -47,7 +47,7 @@ def verifier():
         if payment is None:
             continue
 
-        if payment['id'] <= key.last_payment_id:
+        if key.last_payment_id is not None and payment['id'] <= key.last_payment_id:
             continue
 
         price = '{}.000 SBD'.format(key.package.price)
@@ -65,6 +65,8 @@ def verifier():
         # activate it if it's new
         if key.status == API_KEY_STATUS_NEW:
             key.status = API_KEY_STATUS_ON
+
+        key.total_payments += 1
 
     session.commit()
     session.close()

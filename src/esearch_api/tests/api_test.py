@@ -201,7 +201,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(rv.status_code, 200)
         rv_json = json.loads(rv.data.decode('utf-8'))
         self.assertEqual(rv_json['request_count'], 11)
-        self.assertEqual(rv_json['request_limit'], 400)
+        self.assertEqual(rv_json['request_limit'], 200)
         self.assertEqual(rv_json['key_expires'] is None, True)
 
     def test_14(self):
@@ -254,7 +254,7 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(rv.status_code, 200)
         rv_json = json.loads(rv.data.decode('utf-8'))
         self.assertEqual(rv_json['request_count'], 14)
-        self.assertEqual(rv_json['request_limit'], 400)
+        self.assertEqual(rv_json['request_limit'], 200)
 
     def test_18(self):
         """
