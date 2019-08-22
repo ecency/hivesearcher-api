@@ -29,7 +29,6 @@ class ApiTestCase(unittest.TestCase):
         cls.db_session.add(key)
         cls.db_session.commit()
 
-    '''
     def test_00(self):
         """
         Should raise 400. Requires auth.
@@ -255,7 +254,6 @@ class ApiTestCase(unittest.TestCase):
         rv_json = json.loads(rv.data.decode('utf-8'))
         self.assertEqual(rv_json['request_count'], 14)
         self.assertEqual(rv_json['request_limit'], 400)
-    '''
 
     def test_18(self):
         """
