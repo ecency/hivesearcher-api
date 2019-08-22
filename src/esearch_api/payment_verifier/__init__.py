@@ -1,0 +1,76 @@
+import os
+import time
+from datetime import timedelta
+
+from sqlalchemy import create_engine
+
+from esearch_api.constants import *
+from esearch_api.db import session_maker
+from esearch_api.model import *
+from esearch_api.util import assert_env_vars
+
+assert_env_vars('ESYNC_URI')
+
+
+def get_transfers(payment_key):
+    remote_db_url = os.environ.get('ESYNC_URI')
+    remote_db_engine = create_engine(remote_db_url)
+    sql = """SELECT id, amount, "timestamp" FROM sdb_transfers WHERE memo='{}' ORDER BY id ASC LIMIT 1""".format(
+        payment_key)
+    row = remote_db_engine.execute(sql).fetchone()
+
+    remote_db_engine.dispose()
+
+    if row is None:
+        return None
+
+    return {
+        'id': row.id,
+        'amount': row.amount,
+        'timestamp': row.timestamp
+    }
+
+
+def verifier():
+    session = session_maker()
+
+    in_list = (API_KEY_STATUS_NEW, API_KEY_STATUS_ON)
+    api_keys = session.query(ApiKey).filter(ApiKey.status.in_(in_list)).all()
+    for key in api_keys:
+
+        # Ignore free and unlimited packages
+        if key.package_id in [PACKAGE_FREE, PACKAGE_UNLIMITED]:
+            continue
+
+        payment = get_transfers(key.payment_key)
+
+        if payment is None:
+            continue
+
+        if payment['id'] <= key.last_payment_id:
+            continue
+
+        price = '{}.000 SBD'.format(key.package.price)
+
+        if payment['amount'] != price:
+            continue
+
+        key.last_payment = payment['timestamp']
+        key.last_payment_id = payment['id']
+
+        # extend expire date if the key already in use
+        if key.status == API_KEY_STATUS_ON:
+            key.expires = key.expires + timedelta(API_KEY_EXPIRES)
+
+        # activate it if it's new
+        if key.status == API_KEY_STATUS_NEW:
+            key.status = API_KEY_STATUS_ON
+
+    session.commit()
+    session.close()
+
+
+def main():
+    while True:
+        verifier()
+        time.sleep(3)

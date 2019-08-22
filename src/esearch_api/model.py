@@ -23,8 +23,6 @@ class Package(Base):
 
     request_limit = Column('request_limit', SmallInteger)
 
-    auto_approve = Column('auto_approve', SmallInteger, default=0, nullable=False)
-
     list_flag = Column('list_flag', SmallInteger, default=1)
 
     def __init__(self, p_id, name):
@@ -57,6 +55,10 @@ class ApiKey(Base):
     last_seen = Column('last_seen', DateTime(timezone=True))
 
     payment_key = Column('payment_key', String)
+
+    last_payment = Column('last_payment', DateTime(timezone=True))
+
+    last_payment_id = Column('last_payment_id', Integer)
 
 
 UniqueConstraint(ApiKey.secret, name='uix_api_keys_01')

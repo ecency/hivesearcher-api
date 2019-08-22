@@ -10,7 +10,7 @@ from esearch_api.helper import gen_payment_key, gen_expire_date
 class GenKey(Resource):
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
-        parser.add_argument('p', required=True, location=['json'])
+        parser.add_argument('p', required=True, type=int, location=['json'])
         args = parser.parse_args()
 
         package_id = args['p']
@@ -25,7 +25,7 @@ class GenKey(Resource):
         key = ApiKey()
         key.package_id = package_id
 
-        if package.auto_approve:
+        if package_id == 1:
             key.status = API_KEY_STATUS_ON
         else:
             key.status = API_KEY_STATUS_NEW
