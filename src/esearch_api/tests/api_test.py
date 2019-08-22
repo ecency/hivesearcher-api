@@ -20,15 +20,16 @@ class ApiTestCase(unittest.TestCase):
         cls.app = app.test_client()
         cls.auth_token = 'ASECRETKEY'
 
-        db_session = session_maker()
+        cls.db_session = session_maker()
 
         key = ApiKey()
         key.package_id = 1  # Free package
         key.secret = cls.auth_token
         key.status = API_KEY_STATUS_ON
-        db_session.add(key)
-        db_session.commit()
+        cls.db_session.add(key)
+        cls.db_session.commit()
 
+    '''
     def test_00(self):
         """
         Should raise 400. Requires auth.
@@ -254,3 +255,58 @@ class ApiTestCase(unittest.TestCase):
         rv_json = json.loads(rv.data.decode('utf-8'))
         self.assertEqual(rv_json['request_count'], 14)
         self.assertEqual(rv_json['request_limit'], 400)
+    '''
+
+    def test_18(self):
+        """
+        Generate api key test
+        Create api key for free package
+        """
+
+        rv = self.app.post('/gen_key',
+                           data=json.dumps(dict(p=1)),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        self.assertEqual(rv_json['payment_key'] is None, True)
+
+        # api key should be working
+        rv = self.app.post('/search',
+                           headers=dict(Authorization=rv_json['api_key']),
+                           data=json.dumps(dict(q='hello')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+
+        key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == rv_json['api_key']).first()
+        self.assertEqual(key_obj.expires is None, True)
+        self.assertEqual(key_obj.payment_key is None, True)
+
+    def test_19(self):
+        """
+        Generate api key test
+        Create api key for standard package
+        """
+
+        rv = self.app.post('/gen_key',
+                           data=json.dumps(dict(p=2)),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        self.assertEqual(rv_json['payment_key'] is not None, True)
+
+        # api key should not be working
+        rv = self.app.post('/search',
+                           headers=dict(Authorization=rv_json['api_key']),
+                           data=json.dumps(dict(q='hello')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 401)
+
+        key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == rv_json['api_key']).first()
+        self.assertEqual(key_obj.expires is not None, True)
+        self.assertEqual(key_obj.payment_key is not None, True)

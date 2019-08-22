@@ -1,18 +1,15 @@
 from sqlalchemy import (Column, String, DateTime, Date, Integer, BigInteger, SmallInteger, JSON, ForeignKey, Index,
                         UniqueConstraint)
 from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import backref, relationship
 
 from esearch_api.constants import *
-from esearch_api.util import now_utc, now_utc_date, random_alphanum
-from sqlalchemy.orm import backref, relationship
+from esearch_api.helper import gen_api_key_secret
+from esearch_api.util import now_utc, now_utc_date
 
 __all__ = ['Base', 'Package', 'ApiKey', 'RequestLog']
 
 Base = declarative_base()
-
-
-def gen_token():
-    return random_alphanum(60)
 
 
 class Package(Base):
@@ -49,7 +46,7 @@ class ApiKey(Base):
 
     label = Column('label', String)
 
-    secret = Column('secret', String, nullable=False, default=gen_token)
+    secret = Column('secret', String, nullable=False, default=gen_api_key_secret)
 
     status = Column('status', SmallInteger, default=API_KEY_STATUS_NEW, nullable=False)
 
@@ -59,8 +56,11 @@ class ApiKey(Base):
 
     last_seen = Column('last_seen', DateTime(timezone=True))
 
+    payment_key = Column('payment_key', String)
+
 
 UniqueConstraint(ApiKey.secret, name='uix_api_keys_01')
+UniqueConstraint(ApiKey.payment_key, name='uix_api_keys_02')
 
 
 class RequestLog(Base):
