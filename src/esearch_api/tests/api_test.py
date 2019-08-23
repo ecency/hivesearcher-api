@@ -309,3 +309,16 @@ class ApiTestCase(unittest.TestCase):
         key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == rv_json['api_key']).first()
         self.assertEqual(key_obj.expires is not None, True)
         self.assertEqual(key_obj.payment_key is not None, True)
+
+    def test_20(self):
+        """
+        Packages
+        """
+
+        rv = self.app.get('/packages',
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        self.assertEqual(type(rv_json), list)
