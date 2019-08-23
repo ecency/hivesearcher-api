@@ -1,6 +1,7 @@
 from flask import Flask
 from flask_restful import Api
 from werkzeug.contrib.fixers import ProxyFix
+from flask_cors import CORS
 
 app = None
 
@@ -28,6 +29,11 @@ def __api_setup():
     api.add_resource(State, '/state')
     api.add_resource(GenKey, '/gen_key')
     api.add_resource(Packages, '/packages')
+
+    CORS(app, resources={
+        '/packages': {'origins': 'https://search.esteem.app'},
+        '/gen_key': {'origins': 'https://search.esteem.app'}
+    })
 
 
 def __run_dev_server():
