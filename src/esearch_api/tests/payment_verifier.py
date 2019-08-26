@@ -32,7 +32,7 @@ class PaymentVerifierTestCase(unittest.TestCase):
         }
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=2)),
+                           data=json.dumps(dict(p=2, u='user33')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)
@@ -80,7 +80,7 @@ class PaymentVerifierTestCase(unittest.TestCase):
         mocked.return_value = None
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=3)),
+                           data=json.dumps(dict(p=3, u='user44')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)

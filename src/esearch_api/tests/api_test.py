@@ -263,7 +263,7 @@ class ApiTestCase(unittest.TestCase):
         """
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=1)),
+                           data=json.dumps(dict(p=1, u='user1')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)
@@ -290,7 +290,7 @@ class ApiTestCase(unittest.TestCase):
         """
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=2)),
+                           data=json.dumps(dict(p=2, u='user2')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)
@@ -316,9 +316,23 @@ class ApiTestCase(unittest.TestCase):
         """
 
         rv = self.app.get('/packages',
-                           content_type='application/json')
+                          content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)
         rv_json = json.loads(rv.data.decode('utf-8'))
 
         self.assertEqual(type(rv_json), list)
+
+    def test_21(self):
+        """
+        There can be only one active api key per user for free package
+        """
+
+        rv = self.app.post('/gen_key',
+                           data=json.dumps(dict(p=1, u='user1')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 400)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        print(rv_json)
