@@ -8,6 +8,8 @@ from esearch_api.constants import *
 from esearch_api.db import session_maker
 from esearch_api.model import *
 from esearch_api.util import assert_env_vars
+from esearch_api.util import now_utc
+from datetime import timedelta
 
 assert_env_vars('ESYNC_URI')
 
@@ -31,7 +33,7 @@ def get_transfers(payment_key):
     }
 
 
-def verifier():
+def payment_verifier():
     session = session_maker()
 
     in_list = (API_KEY_STATUS_NEW, API_KEY_STATUS_ON)
@@ -72,7 +74,62 @@ def verifier():
     session.close()
 
 
+def expire_free():
+    session = session_maker()
+
+    min_date = now_utc() - timedelta(hours=24)
+    api_keys = session.query(ApiKey) \
+        .filter(ApiKey.package_id == PACKAGE_FREE) \
+        .filter(ApiKey.status == API_KEY_STATUS_ON) \
+        .filter(ApiKey.created < min_date).all()
+
+    for k in api_keys:
+        k.status = API_KEY_STATUS_EXPIRED
+
+    session.commit()
+    session.close()
+
+
+def invalidate_unpaid():
+    session = session_maker()
+
+    min_date = now_utc() - timedelta(hours=1)
+    api_keys = session.query(ApiKey) \
+        .filter(ApiKey.status == API_KEY_STATUS_NEW) \
+        .filter(ApiKey.created < min_date).all()
+
+    for k in api_keys:
+        k.status = API_KEY_STATUS_OFF
+
+    session.commit()
+    session.close()
+
+
+def expire():
+    session = session_maker()
+
+    api_keys = session.query(ApiKey) \
+        .filter(ApiKey.status == API_KEY_STATUS_ON) \
+        .filter(~ApiKey.package_id.in_((PACKAGE_FREE, PACKAGE_UNLIMITED))) \
+        .filter(ApiKey.expires < now_utc()) \
+        .all()
+
+    for k in api_keys:
+
+        # check with thresh date
+        max_expires = k.expires + timedelta(days=API_KEY_EXPIRE_THRESHOLD)
+
+        if max_expires < now_utc():
+            k.status = API_KEY_STATUS_EXPIRED
+
+    session.commit()
+    session.close()
+
+
 def main():
     while True:
-        verifier()
-        time.sleep(3)
+        payment_verifier()
+        expire_free()
+        invalidate_unpaid()
+        expire()
+        time.sleep(10)

@@ -4,13 +4,13 @@ import json
 from esearch_api.app import app
 from esearch_api.db import session_maker
 from unittest.mock import patch
-from esearch_api.payment_verifier import verifier
+from esearch_api.worker import payment_verifier
 from esearch_api.util import now_utc
 from esearch_api.model import ApiKey
 from esearch_api.constants import *
 
 
-class PaymentVerifierTestCase(unittest.TestCase):
+class WorkerTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         app.testing = True
@@ -19,7 +19,7 @@ class PaymentVerifierTestCase(unittest.TestCase):
         cls.db_session = session_maker()
         cls.api_key = None
 
-    @patch('esearch_api.payment_verifier.get_transfers')
+    @patch('esearch_api.worker.get_transfers')
     def test_00(self, mocked):
         """
         Generate api key test (standard package)
@@ -51,7 +51,7 @@ class PaymentVerifierTestCase(unittest.TestCase):
         self.assertEqual(rv.status_code, 401)
 
         # verify payment
-        verifier()
+        payment_verifier()
 
         key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == api_key).first()
         self.assertEqual(key_obj.status, API_KEY_STATUS_ON)
@@ -66,12 +66,12 @@ class PaymentVerifierTestCase(unittest.TestCase):
         self.assertEqual(rv.status_code, 200)
 
         # run verifier again
-        verifier()
+        payment_verifier()
 
         key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == api_key).first()
         self.assertEqual(key_obj.total_payments, 1)
 
-    @patch('esearch_api.payment_verifier.get_transfers')
+    @patch('esearch_api.worker.get_transfers')
     def test_01(self, mocked):
         """
         Generate api key test (medium package)
@@ -99,7 +99,7 @@ class PaymentVerifierTestCase(unittest.TestCase):
         self.assertEqual(rv.status_code, 401)
 
         # verify payment
-        verifier()
+        payment_verifier()
 
         # api key still should not be working
         rv = self.app.post('/search',

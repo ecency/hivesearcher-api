@@ -8,7 +8,7 @@ from .user_query_parser_test import UserQueryStringCase
 from .query_maker import QueryMakerCase
 from .util_test import UtilTestCase
 from .api_test import ApiTestCase
-from .payment_verifier import PaymentVerifierTestCase
+from .worker_test import WorkerTestCase
 
 
 def make_suite():
@@ -16,7 +16,7 @@ def make_suite():
     test_2 = unittest.TestLoader().loadTestsFromTestCase(QueryMakerCase)
     test_3 = unittest.TestLoader().loadTestsFromTestCase(UtilTestCase)
     test_4 = unittest.TestLoader().loadTestsFromTestCase(ApiTestCase)
-    test_5 = unittest.TestLoader().loadTestsFromTestCase(PaymentVerifierTestCase)
+    test_5 = unittest.TestLoader().loadTestsFromTestCase(WorkerTestCase)
 
     suite = unittest.TestSuite([test_1, test_2, test_3, test_4, test_5])
     return suite

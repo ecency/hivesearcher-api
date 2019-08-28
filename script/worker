@@ -1,17 +1,17 @@
 #! /bin/sh
 
 ### BEGIN INIT INFO
-# Provides:          Verifier
+# Provides:          Worker
 # Required-Start:    $network postgresql
 # Required-Stop:     $network postgresql
 # Default-Start:     2 3 4 5
 # Default-Stop:      0 1 6
-# Short-Description: Start verifier
-# Description:       Activity verifier
+# Short-Description: Start worker
+# Description:       Activity worker
 ### END INIT INFO
 
-NAME=verifier
-DESC="verifier"
+NAME=worker
+DESC="worker"
 PIDFILE="/var/run/${NAME}.pid"
 LOGFILE="/var/log/${NAME}.log"
 BASE_DIR="/your/app/dir"
@@ -19,7 +19,7 @@ BASE_DIR="/your/app/dir"
 . "${BASE_DIR}/env.sh"
 
 DAEMON="${BASE_DIR}/venv/bin/python"
-DAEMON_OPTS="${BASE_DIR}/run.py payment_verifier"
+DAEMON_OPTS="${BASE_DIR}/run.py worker"
 
 START_OPTS="--start --background --make-pidfile --pidfile ${PIDFILE} --chdir ${BASE_DIR} --exec ${DAEMON} ${DAEMON_OPTS}"
 STOP_OPTS="--stop --pidfile ${PIDFILE}"

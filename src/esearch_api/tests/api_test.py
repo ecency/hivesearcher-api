@@ -334,5 +334,3 @@ class ApiTestCase(unittest.TestCase):
 
         self.assertEqual(rv.status_code, 400)
         rv_json = json.loads(rv.data.decode('utf-8'))
-
-        print(rv_json)

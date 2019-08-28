@@ -15,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description='')
     cmd_list = (
         'api',
-        'payment_verifier',
+        'worker',
         'create_db',
         'create_data',
         'drop_db',
@@ -31,8 +31,8 @@ def main():
         from esearch_api.app import main
         main()
 
-    if cmd == 'payment_verifier':
-        from esearch_api.payment_verifier import main
+    if cmd == 'worker':
+        from esearch_api.worker import main
         main()
 
     if cmd == 'create_db':
