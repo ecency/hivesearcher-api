@@ -1,6 +1,7 @@
 import os
 import time
 from datetime import timedelta
+import logging
 
 from sqlalchemy import create_engine
 
@@ -9,9 +10,10 @@ from esearch_api.db import session_maker
 from esearch_api.model import *
 from esearch_api.util import assert_env_vars
 from esearch_api.util import now_utc
-from datetime import timedelta
 
 assert_env_vars('ESYNC_URI')
+
+logging.basicConfig(level=logging.INFO)
 
 
 def get_transfers(payment_key):
@@ -68,6 +70,8 @@ def payment_verifier():
         if key.status == API_KEY_STATUS_NEW:
             key.status = API_KEY_STATUS_ON
 
+        logging.info('Payment verified. {} - {}'.format(price, key.id))
+
         key.total_payments += 1
 
     session.commit()
@@ -86,6 +90,8 @@ def expire_free():
     for k in api_keys:
         k.status = API_KEY_STATUS_EXPIRED
 
+        logging.info('Free api key expired. {}'.format(k.id))
+
     session.commit()
     session.close()
 
@@ -100,6 +106,8 @@ def invalidate_unpaid():
 
     for k in api_keys:
         k.status = API_KEY_STATUS_OFF
+
+        logging.info('Api key invalidated. {}'.format(k.id))
 
     session.commit()
     session.close()
@@ -121,6 +129,8 @@ def expire():
 
         if max_expires < now_utc():
             k.status = API_KEY_STATUS_EXPIRED
+
+            logging.info('Api key expired. {}'.format(k.id))
 
     session.commit()
     session.close()
