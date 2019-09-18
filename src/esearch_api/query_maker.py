@@ -45,7 +45,10 @@ def make_query_body(user_query, user_sort=None):
             }
         }
     else:
-        sort = {}
+        sort = [
+            {"payout": {"order": "desc"}},
+            {"author_rep": {"order": "desc"}}
+        ]
 
     query_body = OrderedDict({
         "query": {
