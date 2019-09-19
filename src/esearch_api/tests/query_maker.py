@@ -363,7 +363,7 @@ class QueryMakerCase(unittest.TestCase):
                             "must": [
                                 [
                                     {'range': {'created_at': {'gte': '2019-09-19T13:11:00'}}},
-                                    {'range': {'payout': {'gte': 0.5}}}
+                                    {'range': {'payout': {'gte': 0.05}}}
                                 ]
                             ]
                         }

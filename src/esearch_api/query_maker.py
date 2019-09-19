@@ -17,7 +17,7 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
         must_filters.append({'range': {'created_at': {'gte': since_date.isoformat()}}})
 
     if hide_low:
-        must_filters.append({'range': {'payout': {'gte': 0.5}}})
+        must_filters.append({'range': {'payout': {'gte': 0.05}}})
 
     # append tag filters
     for tag in user_query.tags:
