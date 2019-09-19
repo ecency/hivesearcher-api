@@ -2,6 +2,7 @@ import unittest
 
 from esearch_api.query_maker import make_query_body
 from esearch_api.user_query_parser import UserQueryString
+from datetime import datetime
 
 
 class QueryMakerCase(unittest.TestCase):
@@ -57,10 +58,10 @@ class QueryMakerCase(unittest.TestCase):
                 ]
             },
             "sort": {},
-            "size": 20
+            "size": 40
         }
 
-        res = make_query_body(user_query, 'relevance')
+        res = make_query_body(user_query, user_sort='relevance')
         self.assertEqual(res, expected)
 
     def test_query_maker_02(self):
@@ -122,10 +123,10 @@ class QueryMakerCase(unittest.TestCase):
                 ]
             },
             "sort": {},
-            "size": 20
+            "size": 40
         }
 
-        res = make_query_body(user_query, 'relevance')
+        res = make_query_body(user_query, user_sort='relevance')
         self.assertEqual(res, expected)
 
     def test_query_maker_03(self):
@@ -197,10 +198,10 @@ class QueryMakerCase(unittest.TestCase):
                 ]
             },
             "sort": {},
-            "size": 20
+            "size": 40
         }
 
-        res = make_query_body(user_query, 'relevance')
+        res = make_query_body(user_query, user_sort='relevance')
         self.assertEqual(res, expected)
 
     def test_query_maker_04(self):
@@ -278,10 +279,10 @@ class QueryMakerCase(unittest.TestCase):
                 {"children": {"order": "desc"}},
                 {"author_rep": {"order": "desc"}}
             ],
-            "size": 20
+            "size": 40
         }
 
-        res = make_query_body(user_query, 'popularity')
+        res = make_query_body(user_query, user_sort='popularity')
         self.assertEqual(res, expected)
 
     def test_query_maker_05(self):
@@ -342,8 +343,71 @@ class QueryMakerCase(unittest.TestCase):
                     "order": "desc"
                 }
             },
-            "size": 20
+            "size": 40
         }
 
-        res = make_query_body(user_query, 'newest')
+        res = make_query_body(user_query, user_sort='newest')
+        self.assertEqual(res, expected)
+
+    def test_query_maker_06(self):
+        """
+        Simple query with since_date and hide_low
+        """
+        user_query = UserQueryString('lorem ipsum')
+
+        expected = {
+            "query": {
+                "bool": {
+                    "filter": {
+                        "bool": {
+                            "must": [
+                                [
+                                    {'range': {'created_at': {'gte': '2019-09-19T13:11:00'}}},
+                                    {'range': {'payout': {'gte': 0.5}}}
+                                ]
+                            ]
+                        }
+                    },
+                    "must": {
+                        "query_string": {
+                            "fields": [
+                                "searchable"
+                            ],
+                            "default_operator": "AND",
+                            "allow_leading_wildcard": "false",
+                            "query": "lorem ipsum"
+                        }
+                    }
+                }
+            },
+            "highlight": {
+                "post_tags": [
+                    "</mark>"
+                ],
+                "require_field_match": "false",
+                "fields": [
+                    {
+                        "title": {
+                            "number_of_fragments": 1,
+                            "fragment_size": 100
+                        }
+                    },
+                    {
+                        "body_sanitized": {
+                            "number_of_fragments": 1,
+                            "fragment_size": 200
+                        }
+                    }
+                ],
+                "pre_tags": [
+                    "<mark>"
+                ]
+            },
+            "sort": {},
+            "size": 40
+        }
+
+        d = datetime(2019, 9, 19, 13, 11)
+        res = make_query_body(user_query, since_date=d, hide_low=True,
+                              user_sort='relevance')
         self.assertEqual(res, expected)
