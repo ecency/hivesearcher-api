@@ -1,8 +1,9 @@
 from collections import OrderedDict
 from esearch_api.constants import RESULT_PAGE_SIZE
+from datetime import datetime
 
 
-def make_query_body(user_query, user_sort=None):
+def make_query_body(user_query, since_date=None, show_low=True, user_sort=None):
     # setup filters
     must_filters = []
 
@@ -11,6 +12,10 @@ def make_query_body(user_query, user_sort=None):
 
     if user_query.type == 'comment':
         must_filters.append({'range': {'depth': {'gte': 1}}})
+
+    # since (date) filter
+    if since_date is not None:
+        must_filters.append({'range': {'created_at': {'gte': since_date.isoformat()}}})
 
     # append tag filters
     for tag in user_query.tags:

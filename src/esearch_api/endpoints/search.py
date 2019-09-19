@@ -1,6 +1,7 @@
 import math
 import os
 from collections import OrderedDict
+from datetime import datetime
 
 import elasticsearch
 import pytz
@@ -21,6 +22,15 @@ ES_URI = os.environ.get('ES_URI')
 ES_INDEX_NAME = os.environ.get('ES_INDEX')
 
 es = elasticsearch.Elasticsearch(ES_URI)
+
+
+def time_type(s):
+    try:
+        d = datetime.strptime(s, '%Y-%m-%dT%H:%M:%S').replace(tzinfo=pytz.utc)
+    except Exception:
+        raise ValueError('Not a valid date')
+
+    return d
 
 
 def query_validator(q):
@@ -90,12 +100,13 @@ class Search(Resource):
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
+        parser.add_argument('since', type=time_type, location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
 
         scroll_id = args['scroll_id']
 
-        query_body = make_query_body(args['q'], args['sort'])
+        query_body = make_query_body(args['q'], since_date=args['since'], user_sort=args['sort'])
 
         try:
             res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
@@ -134,10 +145,11 @@ class SearchPaged(Resource):
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
+        parser.add_argument('since', type=time_type, location=['json'])
         parser.add_argument('page', default=1, choices=(set(range(1, 11))), type=int, location=['json'])
         args = parser.parse_args()
 
-        query_body = make_query_body(args['q'], args['sort'])
+        query_body = make_query_body(args['q'], since_date=args['since'], user_sort=args['sort'])
         query_body['from'] = (args['page'] - 1) * RESULT_PAGE_SIZE
 
         try:
