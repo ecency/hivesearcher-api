@@ -19,7 +19,7 @@ logging.basicConfig(level=logging.INFO)
 def get_transfers(payment_key):
     remote_db_url = os.environ.get('ESYNC_URI')
     remote_db_engine = create_engine(remote_db_url)
-    sql = """SELECT id, amount, "timestamp" FROM sdb_transfers WHERE memo='{}' ORDER BY id ASC LIMIT 1""".format(
+    sql = """SELECT id, amount, "timestamp" FROM sdb_transfers WHERE memo='{}' ORDER BY id DESC LIMIT 1""".format(
         payment_key)
     row = remote_db_engine.execute(sql).fetchone()
 
