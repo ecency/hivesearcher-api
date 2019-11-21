@@ -159,3 +159,49 @@ class WorkerTestCase(unittest.TestCase):
         # should not invalidated
         key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == api_key).first()
         self.assertEqual(key_obj.status, API_KEY_STATUS_EXPIRED)
+
+    @patch('esearch_api.worker.get_transfers')
+    def test_03(self, mocked):
+        """
+        Generate api key test (standard package) pay with steem
+        """
+
+        mocked.return_value = {
+            'id': 12392,
+            'amount': '100.000 STEEM',
+            'timestamp': now_utc()
+        }
+
+        rv = self.app.post('/gen_key',
+                           data=json.dumps(dict(p=2, u='user34')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)
+        rv_json = json.loads(rv.data.decode('utf-8'))
+
+        self.assertEqual(rv_json['payment_key'] is not None, True)
+
+        api_key = rv_json['api_key']
+
+        # api key should not be working
+        rv = self.app.post('/search',
+                           headers=dict(Authorization=rv_json['api_key']),
+                           data=json.dumps(dict(q='hello')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 401)
+
+        # verify payment
+        payment_verifier()
+
+        key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == api_key).first()
+        self.assertEqual(key_obj.status, API_KEY_STATUS_ON)
+        self.assertEqual(key_obj.last_payment_id, 12392)
+
+        # api key still should not be working
+        rv = self.app.post('/search',
+                           headers=dict(Authorization=rv_json['api_key']),
+                           data=json.dumps(dict(q='hello')),
+                           content_type='application/json')
+
+        self.assertEqual(rv.status_code, 200)

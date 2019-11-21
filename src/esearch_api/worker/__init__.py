@@ -15,6 +15,8 @@ assert_env_vars('ESYNC_URI')
 
 logging.basicConfig(level=logging.INFO)
 
+STEEM_RATE = 5
+
 
 def get_transfers(payment_key):
     remote_db_url = os.environ.get('ESYNC_URI')
@@ -54,9 +56,10 @@ def payment_verifier():
         if key.last_payment_id is not None and payment['id'] <= key.last_payment_id:
             continue
 
-        price = '{}.000 SBD'.format(key.package.price)
+        price_sbd = '{}.000 SBD'.format(key.package.price)
+        price_steem = '{}.000 STEEM'.format(key.package.price * STEEM_RATE)
 
-        if payment['amount'] != price:
+        if payment['amount'] not in [price_sbd, price_steem]:
             continue
 
         key.last_payment = payment['timestamp']
@@ -70,7 +73,7 @@ def payment_verifier():
         if key.status == API_KEY_STATUS_NEW:
             key.status = API_KEY_STATUS_ON
 
-        logging.info('Payment verified. {} - {}'.format(price, key.id))
+        logging.info('Payment verified. {} - {}'.format(price_sbd, key.id))
 
         key.total_payments += 1
 
