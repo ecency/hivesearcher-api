@@ -15,8 +15,6 @@ assert_env_vars('ESYNC_URI')
 
 logging.basicConfig(level=logging.INFO)
 
-STEEM_RATE = 5
-
 
 def get_transfers(payment_key):
     remote_db_url = os.environ.get('ESYNC_URI')
@@ -57,7 +55,7 @@ def payment_verifier():
             continue
 
         price_sbd = '{}.000 SBD'.format(key.package.price)
-        price_steem = '{}.000 STEEM'.format(key.package.price * STEEM_RATE)
+        price_steem = '{}.000 STEEM'.format(key.package.price * SBD_STEEM_RATE)
 
         if payment['amount'] not in [price_sbd, price_steem]:
             continue
