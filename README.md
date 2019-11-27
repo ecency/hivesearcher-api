@@ -8,9 +8,7 @@ Create virtualenv on root path of project. `virtualenv -p python3 venv` And acti
 
 Install python requirements from requirements.txt `pip install -r requirements.txt`
 
-Make a copy from config.ini.example as config.ini `cp config.ini.example config.ini` and configure its content
-
-Make a copy from tokens.json.example as tokens.json `cp tokens.json.example tokens.json` and add auth tokens
+Create `env.sh` environment file
 
 #### Running 
 
