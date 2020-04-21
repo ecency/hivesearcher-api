@@ -12,12 +12,13 @@ class UserQueryStringCase(unittest.TestCase):
         """
         Should grab author, tags, type and query
         """
-        q = 'lorem ipsum author:bill tag:foo type:comment'
+        q = 'lorem ipsum author:bill tag:foo type:comment category:hive-120078'
         s = UserQueryString(q)
 
         self.assertEqual(s.author, 'bill')
         self.assertEqual(s.tags, ['foo'])
         self.assertEqual(s.type, 'comment')
+        self.assertEqual(s.category, 'hive-120078')
         self.assertEqual(s.query_string, 'lorem ipsum')
 
     def test_query_string_01(self):

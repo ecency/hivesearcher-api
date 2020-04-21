@@ -5,6 +5,7 @@ class UserQueryString(object):
     author_re = r'author:([^\s]+)'
     tags_re = 'tag:([^\s]+)'
     type_re = 'type:([^\s]+)'
+    category_re = 'category:([^\s]+)'
 
     @staticmethod
     def escape_special(term):
@@ -41,6 +42,7 @@ class UserQueryString(object):
         self.author = None
         self.tags = []
         self.type = None
+        self.category = None
 
         self.parse()
 
@@ -48,6 +50,7 @@ class UserQueryString(object):
         self.grab_author()
         self.grab_tags()
         self.grab_type()
+        self.grab_category()
         self.clean_query_string()
 
     def grab_author(self):
@@ -70,8 +73,14 @@ class UserQueryString(object):
         if len(matches):
             self.type = matches[0]
 
+    def grab_category(self):
+        matches = re.findall(self.category_re, self.query_string)
+
+        if len(matches):
+            self.category = matches[0]
+
     def clean_query_string(self):
-        for r in [self.author_re, self.tags_re, self.type_re]:
+        for r in [self.author_re, self.tags_re, self.type_re, self.category_re]:
             self.query_string = re.sub(r, '', self.query_string).strip()
 
         while '  ' in self.query_string:
