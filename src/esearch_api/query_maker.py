@@ -27,6 +27,10 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
     if user_query.author:
         must_filters.append({"term": {'author': user_query.author}})
 
+    # append category filter
+    if user_query.category:
+        must_filters.append({"term": {'category': user_query.category}})
+
     query_filter = {"bool": {}}
     if len(must_filters) > 0:
         query_filter = {
