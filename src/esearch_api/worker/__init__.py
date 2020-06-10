@@ -54,8 +54,8 @@ def payment_verifier():
         if key.last_payment_id is not None and payment['id'] <= key.last_payment_id:
             continue
 
-        price_sbd = '{}.000 SBD'.format(key.package.price)
-        price_steem = '{}.000 STEEM'.format(key.package.price * SBD_STEEM_RATE)
+        price_sbd = '{}.000 HBD'.format(key.package.price)
+        price_steem = '{}.000 HIVE'.format(key.package.price * SBD_STEEM_RATE)
 
         if payment['amount'] not in [price_sbd, price_steem]:
             continue
