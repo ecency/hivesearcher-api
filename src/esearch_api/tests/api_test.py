@@ -259,17 +259,15 @@ class ApiTestCase(unittest.TestCase):
     def test_18(self):
         """
         Generate api key test
-        Create api key for free package
+        Create api key
         """
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=1, u='user1')),
+                           data=json.dumps(dict(u='user1')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 200)
         rv_json = json.loads(rv.data.decode('utf-8'))
-
-        self.assertEqual(rv_json['payment_key'] is None, True)
 
         # api key should be working
         rv = self.app.post('/search',
@@ -283,53 +281,13 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(key_obj.expires is None, True)
         self.assertEqual(key_obj.payment_key is None, True)
 
-    def test_19(self):
-        """
-        Generate api key test
-        Create api key for standard package
-        """
-
-        rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=2, u='user2')),
-                           content_type='application/json')
-
-        self.assertEqual(rv.status_code, 200)
-        rv_json = json.loads(rv.data.decode('utf-8'))
-
-        self.assertEqual(rv_json['payment_key'] is not None, True)
-
-        # api key should not be working
-        rv = self.app.post('/search',
-                           headers=dict(Authorization=rv_json['api_key']),
-                           data=json.dumps(dict(q='hello')),
-                           content_type='application/json')
-
-        self.assertEqual(rv.status_code, 401)
-
-        key_obj = self.db_session.query(ApiKey).filter(ApiKey.secret == rv_json['api_key']).first()
-        self.assertEqual(key_obj.expires is not None, True)
-        self.assertEqual(key_obj.payment_key is not None, True)
-
-    def test_20(self):
-        """
-        Packages
-        """
-
-        rv = self.app.get('/packages',
-                          content_type='application/json')
-
-        self.assertEqual(rv.status_code, 200)
-        rv_json = json.loads(rv.data.decode('utf-8'))
-
-        self.assertEqual(type(rv_json), list)
-
     def test_21(self):
         """
-        There can be only one active api key per user for free package
+        There can be only one active api key per user
         """
 
         rv = self.app.post('/gen_key',
-                           data=json.dumps(dict(p=1, u='user1')),
+                           data=json.dumps(dict(u='user1')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)

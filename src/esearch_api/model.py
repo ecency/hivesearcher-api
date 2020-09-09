@@ -40,7 +40,7 @@ class ApiKey(Base):
 
     package_id = Column('package', BigInteger, ForeignKey('packages.id'), nullable=False)
 
-    package = relationship(Package, backref=backref('Entry'))
+    package = relationship(Package, backref=backref('Package'))
 
     label = Column('label', String)
 

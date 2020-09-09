@@ -35,7 +35,7 @@ def authenticate(f):
 
         if request_limit is not None and request_count >= request_limit:
             db_session.close()
-            abort(406, code=18, message={'Limit': 'Request limit reached'})
+            abort(406, code=18, message={'Limit': 'Daily request limit reached'})
 
         api_key.last_seen = now_utc()
 

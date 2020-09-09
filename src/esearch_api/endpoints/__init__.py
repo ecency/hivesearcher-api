@@ -5,4 +5,3 @@ from esearch_api.endpoints.search_path import SearchPath
 from esearch_api.endpoints.stats import Stats
 from esearch_api.endpoints.state import State
 from esearch_api.endpoints.gen_key import GenKey
-from esearch_api.endpoints.packages import Packages

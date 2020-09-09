@@ -17,7 +17,7 @@ def __api_setup():
     global app
 
     from esearch_api.endpoints import Search, SearchPaged, SearchFollower, SearchFollowing, SearchPath, Stats, State, \
-        GenKey, Packages
+        GenKey
 
     api = Api(app)
     api.add_resource(Search, '/search')
@@ -28,7 +28,6 @@ def __api_setup():
     api.add_resource(Stats, '/stats')
     api.add_resource(State, '/state')
     api.add_resource(GenKey, '/gen_key')
-    api.add_resource(Packages, '/packages')
 
     CORS(app, resources={
         '/packages': {'origins': 'https://search.esteem.app'},
