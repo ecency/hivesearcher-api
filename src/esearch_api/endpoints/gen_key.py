@@ -23,7 +23,7 @@ class GenKey(Resource):
 
         if key is not None:
             db_session.close()
-            abort(400, code=41, message={'Limit': 'There can be only one active api key per user for free package'})
+            abort(400, code=41, message={'Limit': 'There can be only one active api key per user'})
 
         key = ApiKey()
         key.package_id = PACKAGE_FREE
