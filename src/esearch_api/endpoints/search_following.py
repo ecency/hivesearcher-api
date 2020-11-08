@@ -14,6 +14,18 @@ db_url = os.environ.get('HIVE_DB_URI')
 db_engine = create_engine(db_url)
 
 
+def get_full_name(row):
+    try:
+        js = json.loads(row.json_metadata)
+    except BaseException:
+        return ""
+
+    if "profile" in js and "name" in js["profile"]:
+        return js["profile"]["name"]
+
+    return ""
+
+
 class SearchFollowing(Resource):
     method_decorators = [authenticate]
 
@@ -27,7 +39,7 @@ class SearchFollowing(Resource):
         sql = text("""
             SELECT * FROM (
                    SELECT
-                     t2.name, t2.display_name AS full_name, t2.reputation
+                     t2.name, t2.posting_json_metadata AS json_metadata, t2.reputation
                    FROM public.hive_follows t1 
                    LEFT JOIN hive_accounts t2 ON t1.following = t2.id AND t2.name LIKE ( :search || '%') 
                    WHERE t1.follower = (SELECT id  FROM hive_accounts WHERE "name" = :follower) AND t1.state = 1
@@ -36,6 +48,6 @@ class SearchFollowing(Resource):
 
         rows = db_engine.execute(sql, follower=follower, search=q)
 
-        rv = [OrderedDict([('name', x.name), ('full_name', x.full_name), ('reputation', x.reputation)]) for x in rows]
+        rv = [OrderedDict([('name', x.name), ('full_name', get_full_name(x)), ('reputation', x.reputation)]) for x in rows]
 
         return rv
