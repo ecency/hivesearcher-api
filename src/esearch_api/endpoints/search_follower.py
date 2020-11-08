@@ -1,3 +1,4 @@
+import json
 import os
 from collections import OrderedDict
 
@@ -7,7 +8,6 @@ from sqlalchemy import create_engine, text
 
 from esearch_api.auth import authenticate
 from esearch_api.util import assert_env_vars
-import json
 
 assert_env_vars('HIVE_DB_URI')
 
