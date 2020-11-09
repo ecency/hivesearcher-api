@@ -1,4 +1,3 @@
-import json
 import os
 from collections import OrderedDict
 
@@ -7,24 +6,13 @@ from flask_restful import reqparse
 from sqlalchemy import create_engine, text
 
 from esearch_api.auth import authenticate
+from esearch_api.endpoints.helper import name_from_json, reputation_to_score
 from esearch_api.util import assert_env_vars
 
 assert_env_vars('HIVE_DB_URI')
 
 db_url = os.environ.get('HIVE_DB_URI')
 db_engine = create_engine(db_url)
-
-
-def get_full_name(row):
-    try:
-        js = json.loads(row.json_metadata)
-    except BaseException:
-        return ""
-
-    if "profile" in js and "name" in js["profile"]:
-        return js["profile"]["name"]
-
-    return ""
 
 
 class SearchFollowing(Resource):
@@ -49,6 +37,6 @@ class SearchFollowing(Resource):
 
         rows = db_engine.execute(sql, follower=follower, search=q)
 
-        rv = [OrderedDict([('name', x.name), ('full_name', get_full_name(x)), ('reputation', x.reputation)]) for x in rows]
+        rv = [OrderedDict([('name', x.name), ('full_name', name_from_json(x.json_metadata)), ('reputation', reputation_to_score(x.reputation))]) for x in rows]
 
         return rv
