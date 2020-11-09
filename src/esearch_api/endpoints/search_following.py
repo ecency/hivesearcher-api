@@ -37,6 +37,8 @@ class SearchFollowing(Resource):
 
         rows = db_engine.execute(sql, follower=follower, search=q)
 
-        rv = [OrderedDict([('name', x.name), ('full_name', name_from_json(x.json_metadata)), ('reputation', reputation_to_score(x.reputation))]) for x in rows]
+        rv = [OrderedDict(
+            [('name', x.name), ('full_name', name_from_json(x.json_metadata)), ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))]) for x
+              in rows]
 
         return rv
