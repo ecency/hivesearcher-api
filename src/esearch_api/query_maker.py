@@ -80,9 +80,9 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
             "pre_tags": ["<mark>"],
             "post_tags": ["</mark>"],
             "fields": [{
-                "title": {"fragment_size": 100, "number_of_fragments": 2}
+                "title": {"fragment_size": 100, "number_of_fragments": 1}
             }, {
-                "body_sanitized": {"fragment_size": 200, "number_of_fragments": 2}
+                "body_sanitized": {"fragment_size": 200, "number_of_fragments": 1}
             }]
         },
         "sort": sort,
