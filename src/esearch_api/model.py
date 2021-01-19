@@ -7,7 +7,7 @@ from esearch_api.constants import *
 from esearch_api.helper import gen_api_key_secret
 from esearch_api.util import now_utc, now_utc_date
 
-__all__ = ['Base', 'Package', 'ApiKey', 'RequestLog']
+__all__ = ['Base', 'Package', 'ApiKey', 'RequestLog', 'AccountCache']
 
 Base = declarative_base()
 
@@ -84,3 +84,17 @@ class RequestLog(Base):
 
 
 Index('ix_request_logs_01', RequestLog.api_key, RequestLog.date.asc())
+
+
+class AccountCache(Base):
+    __tablename__ = 'account_cache'
+
+    name = Column('name', String, nullable=False, primary_key=True)
+
+    display_name = Column('display_name', String, nullable=False)
+
+    about = Column('about', String, nullable=False)
+
+    reputation = Column('reputation', BigInteger, nullable=False)
+
+    created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
