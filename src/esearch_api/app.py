@@ -16,12 +16,13 @@ def __flask_setup():
 def __api_setup():
     global app
 
-    from esearch_api.endpoints import Search, SearchPaged, SearchFollower, SearchFollowing, SearchPath, Stats, State, \
+    from esearch_api.endpoints import Search, SearchPaged, SearchAccount, SearchFollower, SearchFollowing, SearchPath, Stats, State, \
         GenKey
 
     api = Api(app)
     api.add_resource(Search, '/search')
     api.add_resource(SearchPaged, '/search-paged')
+    api.add_resource(SearchAccount, '/search-account')
     api.add_resource(SearchFollower, '/search-follower/<following>')
     api.add_resource(SearchFollowing, '/search-following/<follower>')
     api.add_resource(SearchPath, '/search-path')

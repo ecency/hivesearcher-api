@@ -1,0 +1,50 @@
+import os
+from collections import OrderedDict
+
+from flask_restful import Resource
+from flask_restful import reqparse
+from sqlalchemy import create_engine
+from sqlalchemy import or_, func
+
+from esearch_api.auth import authenticate
+from esearch_api.db import session_maker
+from esearch_api.endpoints.helper import reputation_to_score
+from esearch_api.model import AccountCache
+from esearch_api.util import assert_env_vars
+
+assert_env_vars('HIVE_DB_URI')
+
+db_url = os.environ.get('HIVE_DB_URI')
+db_engine = create_engine(db_url)
+
+
+class SearchAccount(Resource):
+    method_decorators = [authenticate]
+
+    def post(self, **kwargs):
+        parser = reqparse.RequestParser(trim=True)
+        parser.add_argument('q', location=['json'])
+        args = parser.parse_args()
+        q = args['q']
+
+        db_session = session_maker()
+
+        query = db_session.query(AccountCache).order_by(func.random())
+
+        if q:
+            or_list = or_(AccountCache.name.contains(q), AccountCache.display_name.contains(q), AccountCache.about.contains(q))
+            query = query.filter(or_list)
+
+        rows = query.limit(20).all()
+
+        rv = [OrderedDict(
+            [
+                ('name', x.name),
+                ('display_name', x.display_name),
+                ('about', x.about),
+                ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))
+            ]) for x in rows]
+
+        db_session.close()
+
+        return rv
