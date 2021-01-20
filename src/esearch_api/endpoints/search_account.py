@@ -1,21 +1,13 @@
-import os
 from collections import OrderedDict
 
 from flask_restful import Resource
 from flask_restful import reqparse
-from sqlalchemy import create_engine
 from sqlalchemy import or_, func
 
 from esearch_api.auth import authenticate
 from esearch_api.db import session_maker
 from esearch_api.endpoints.helper import reputation_to_score
 from esearch_api.model import AccountCache
-from esearch_api.util import assert_env_vars
-
-assert_env_vars('HIVE_DB_URI')
-
-db_url = os.environ.get('HIVE_DB_URI')
-db_engine = create_engine(db_url)
 
 
 class SearchAccount(Resource):
@@ -24,7 +16,7 @@ class SearchAccount(Resource):
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', location=['json'])
-        parser.add_argument('limit', type=int, choices=(5, 10, 20), default=20, location=['json'])
+        parser.add_argument('limit', type=int, choices=(5, 10, 20, 40), default=20, location=['json'])
         parser.add_argument('random', type=int, choices=(0, 1), default=1, location=['json'])
         args = parser.parse_args()
 
