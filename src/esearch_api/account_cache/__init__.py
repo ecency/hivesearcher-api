@@ -41,8 +41,7 @@ def main():
                       WHERE author_rep >= :min_rep
                       ORDER BY author_rep DESC)
                  AS drv2) AS drv3
-          LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author
-        WHERE ac.posting_json_metadata != '' AND ac.posting_json_metadata != '{}' LIMIT 2000""")
+          LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author LIMIT 4000""")
 
     rows = db_engine.execute(sql, min_rep=min_rep)
 
