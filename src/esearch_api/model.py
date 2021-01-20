@@ -7,7 +7,7 @@ from esearch_api.constants import *
 from esearch_api.helper import gen_api_key_secret
 from esearch_api.util import now_utc, now_utc_date
 
-__all__ = ['Base', 'Package', 'ApiKey', 'RequestLog', 'AccountCache']
+__all__ = ['Base', 'Package', 'ApiKey', 'RequestLog', 'AccountCache', 'TagCache']
 
 Base = declarative_base()
 
@@ -96,5 +96,15 @@ class AccountCache(Base):
     about = Column('about', String, nullable=False)
 
     reputation = Column('reputation', BigInteger, nullable=False)
+
+    created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
+
+
+class TagCache(Base):
+    __tablename__ = 'tag_cache'
+
+    tag = Column('tag', String, nullable=False, primary_key=True)
+
+    repeat = Column('repeat', Integer, nullable=False)
 
     created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)

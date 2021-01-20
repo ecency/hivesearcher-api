@@ -16,6 +16,7 @@ def main():
     cmd_list = (
         'api',
         'account_cache',
+        'tag_cache',
         'create_db',
         'create_data',
         'drop_db',
@@ -33,6 +34,10 @@ def main():
 
     if cmd == 'account_cache':
         from esearch_api.account_cache import main
+        main()
+
+    if cmd == 'tag_cache':
+        from esearch_api.tag_cache import main
         main()
 
     if cmd == 'create_db':
