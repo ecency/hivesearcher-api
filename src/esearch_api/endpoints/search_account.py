@@ -25,14 +25,19 @@ class SearchAccount(Resource):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', location=['json'])
         parser.add_argument('limit', type=int, choices=(5, 10, 20), default=20, location=['json'])
+        parser.add_argument('random', type=int, choices=(0, 1), default=1, location=['json'])
         args = parser.parse_args()
 
         q = args['q']
         limit = args['limit']
+        random = args['random']
 
         db_session = session_maker()
 
-        query = db_session.query(AccountCache).order_by(func.random())
+        query = db_session.query(AccountCache)
+
+        if random:
+            query = query.order_by(func.random())
 
         if q:
             q_f = '%{}%'.format(q)
