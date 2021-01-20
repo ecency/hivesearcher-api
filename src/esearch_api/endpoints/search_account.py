@@ -24,8 +24,11 @@ class SearchAccount(Resource):
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', location=['json'])
+        parser.add_argument('limit', type=int, choices=(5, 10, 20), default=20, location=['json'])
         args = parser.parse_args()
+
         q = args['q']
+        limit = args['limit']
 
         db_session = session_maker()
 
@@ -36,7 +39,7 @@ class SearchAccount(Resource):
             or_list = or_(AccountCache.name.ilike(q_f), AccountCache.full_name.ilike(q_f), AccountCache.about.ilike(q_f))
             query = query.filter(or_list)
 
-        rows = query.limit(20).all()
+        rows = query.limit(limit).all()
 
         rv = [OrderedDict(
             [
