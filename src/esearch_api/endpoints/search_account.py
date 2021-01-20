@@ -32,7 +32,7 @@ class SearchAccount(Resource):
         query = db_session.query(AccountCache).order_by(func.random())
 
         if q:
-            or_list = or_(AccountCache.name.contains(q), AccountCache.display_name.contains(q), AccountCache.about.contains(q))
+            or_list = or_(AccountCache.name.contains(q), AccountCache.full_name.contains(q), AccountCache.about.contains(q))
             query = query.filter(or_list)
 
         rows = query.limit(20).all()
@@ -40,7 +40,7 @@ class SearchAccount(Resource):
         rv = [OrderedDict(
             [
                 ('name', x.name),
-                ('full_name', x.display_name),
+                ('full_name', x.full_name),
                 ('about', x.about),
                 ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))
             ]) for x in rows]
