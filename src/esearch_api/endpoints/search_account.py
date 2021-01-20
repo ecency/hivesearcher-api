@@ -32,7 +32,8 @@ class SearchAccount(Resource):
         query = db_session.query(AccountCache).order_by(func.random())
 
         if q:
-            or_list = or_(AccountCache.name.contains(q), AccountCache.full_name.contains(q), AccountCache.about.contains(q))
+            q_f = '%{}%'.format(q)
+            or_list = or_(AccountCache.name.ilike(q_f), AccountCache.full_name.ilike(q_f), AccountCache.about.ilike(q_f))
             query = query.filter(or_list)
 
         rows = query.limit(20).all()
