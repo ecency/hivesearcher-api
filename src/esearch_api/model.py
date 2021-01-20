@@ -91,7 +91,7 @@ class AccountCache(Base):
 
     name = Column('name', String, nullable=False, primary_key=True)
 
-    display_name = Column('display_name', String, nullable=False)
+    full_name = Column('full_name', String, nullable=False)
 
     about = Column('about', String, nullable=False)
 

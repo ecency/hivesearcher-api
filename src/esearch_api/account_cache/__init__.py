@@ -18,12 +18,33 @@ db_engine = create_engine(db_url)
 
 def main():
     min_rep = "13466634908505"  # around 62
-    min_date = (now_utc() - timedelta(days=30)).isoformat()
 
-    sql = text('''SELECT "name", reputation, posting_json_metadata, json_metadata FROM hive_accounts 
-          WHERE reputation>= :min_rep and lastread_at>= :min_date ORDER BY lastread_at DESC LIMIT 2000''')
+    sql = text("""SELECT
+          drv3.author AS name,
+          ac.json_metadata,
+          ac.posting_json_metadata,
+          ac.reputation
+        FROM (
+               SELECT DISTINCT author
+               FROM (
+                      SELECT *
+                      FROM (
+                             SELECT
+                               ha_pp.name       AS author,
+                               ha_pp.reputation AS author_rep
+                             FROM hive_posts hp
+                               JOIN hive_accounts ha_pp ON ha_pp.id = hp.author_id
+                             WHERE hp.depth = 0
+                             ORDER BY hp.id DESC
+                             LIMIT 60000
+                           ) AS drv1
+                      WHERE author_rep >= :min_rep
+                      ORDER BY author_rep DESC)
+                 AS drv2) AS drv3
+          LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author
+        WHERE ac.posting_json_metadata != '' AND ac.posting_json_metadata != '{}' LIMIT 2000""")
 
-    rows = db_engine.execute(sql, min_rep=min_rep, min_date=min_date)
+    rows = db_engine.execute(sql, min_rep=min_rep)
 
     db_session = session_maker()
 
@@ -48,7 +69,7 @@ def main():
 
         a = AccountCache()
         a.name = row.name
-        a.display_name = profile["name"]
+        a.full_name = profile["name"]
         a.about = profile["about"]
         a.reputation = row.reputation
 
