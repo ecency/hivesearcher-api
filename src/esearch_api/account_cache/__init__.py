@@ -1,6 +1,5 @@
 import json
 import os
-from datetime import timedelta
 from json.decoder import JSONDecodeError
 
 from sqlalchemy import create_engine, text
@@ -8,7 +7,6 @@ from sqlalchemy import create_engine, text
 from esearch_api.db import session_maker
 from esearch_api.model import AccountCache
 from esearch_api.util import assert_env_vars
-from esearch_api.util import now_utc
 
 assert_env_vars('HIVE_DB_URI')
 
@@ -17,6 +15,8 @@ db_engine = create_engine(db_url)
 
 
 def main():
+    # get some popular users from last 60000 posts
+
     min_rep = "13466634908505"  # around 62
 
     sql = text("""SELECT
