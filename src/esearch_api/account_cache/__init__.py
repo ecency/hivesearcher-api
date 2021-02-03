@@ -87,5 +87,4 @@ def worker():
 def main():
     while True:
         worker()
-        print("ok")
         time.sleep(3600)

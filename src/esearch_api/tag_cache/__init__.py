@@ -1,4 +1,5 @@
 import os
+import time
 from datetime import timedelta
 
 from sqlalchemy import create_engine, text
@@ -11,11 +12,12 @@ from esearch_api.util import now_utc
 assert_env_vars('HIVE_DB_URI')
 
 db_url = os.environ.get('HIVE_DB_URI')
-db_engine = create_engine(db_url)
 
 
-def main():
+def worker():
     # Get the most used tags in last 30 days.
+
+    db_engine = create_engine(db_url)
 
     min_date = now_utc() - timedelta(days=30)
 
@@ -38,6 +40,8 @@ def main():
 
     rows = db_engine.execute(sql, min_date=min_date)
 
+    db_engine.dispose()
+
     db_session = session_maker()
 
     # delete old records
@@ -58,3 +62,9 @@ def main():
     # commit & close
     db_session.commit()
     db_session.close()
+
+
+def main():
+    while True:
+        worker()
+        time.sleep(3600)
