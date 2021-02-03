@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from json.decoder import JSONDecodeError
 
 from sqlalchemy import create_engine, text
@@ -11,13 +12,14 @@ from esearch_api.util import assert_env_vars
 assert_env_vars('HIVE_DB_URI')
 
 db_url = os.environ.get('HIVE_DB_URI')
-db_engine = create_engine(db_url)
 
 
-def main():
+def worker():
     # get some popular users from last 60000 posts
 
-    min_rep = "13466634908505"  # around 62
+    min_rep = "13466634908505"  # reputation around 62
+
+    db_engine = create_engine(db_url)
 
     sql = text("""SELECT
           drv3.author AS name,
@@ -44,6 +46,8 @@ def main():
           LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author LIMIT 4000""")
 
     rows = db_engine.execute(sql, min_rep=min_rep)
+
+    db_engine.dispose()
 
     db_session = session_maker()
 
@@ -78,3 +82,10 @@ def main():
     # commit & close
     db_session.commit()
     db_session.close()
+
+
+def main():
+    while True:
+        worker()
+        print("ok")
+        time.sleep(3600)
