@@ -33,7 +33,7 @@ class SearchAccount(Resource):
 
         if q:
             q_f = '%{}%'.format(q)
-            or_list = or_(AccountCache.name.ilike(q_f), and_(AccountCache.full_name!='', AccountCache.full_name.ilike(q_f)), and_(AccountCache.about!='', AccountCache.about.ilike(q_f)))
+            or_list = or_(AccountCache.full_name!='', AccountCache.about!='', AccountCache.name.ilike(q_f), and_(AccountCache.full_name!='', AccountCache.about!='', AccountCache.full_name.ilike(q_f)), and_(AccountCache.full_name!='', AccountCache.about!='', AccountCache.about.ilike(q_f)))
             query = query.filter(or_list)
 
         rows = query.limit(limit).all()
