@@ -29,7 +29,7 @@ class SearchAccount(Resource):
         query = db_session.query(AccountCache)
 
         if random:
-            query = query.order_by(func.random())
+            query = query.filter(AccountCache.about.isnot(None)).filter(AccountCache.full_name.isnot(None)).order_by(func.random())
 
         if q:
             q_f = '%{}%'.format(q)
