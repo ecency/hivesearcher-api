@@ -25,7 +25,7 @@ def worker():
           json_metadata,
           posting_json_metadata,
           reputation
-        FROM hive_accounts""")
+        FROM hive_accounts WHERE name <>''""")
 
     sql2 = text("""SELECT
           drv3.author AS name,
