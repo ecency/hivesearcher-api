@@ -69,11 +69,11 @@ def worker():
             except JSONDecodeError:
                 continue
 
-        try:
+        #try:
             # name and about must be in profile. and about must not be empty
-            assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
-        except AssertionError:
-            continue
+        #    assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
+        #except AssertionError:
+        #    continue
 
         profile = json_["profile"]
 
