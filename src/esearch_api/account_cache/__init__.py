@@ -20,8 +20,14 @@ def worker():
     min_rep = "13466634908505"  # reputation around 62
 
     db_engine = create_engine(db_url)
-
     sql = text("""SELECT
+          name,
+          json_metadata,
+          posting_json_metadata,
+          reputation
+        FROM hive_accounts""")
+
+    sql2 = text("""SELECT
           drv3.author AS name,
           ac.json_metadata,
           ac.posting_json_metadata,
