@@ -68,19 +68,32 @@ def worker():
                 json_ = json.loads(row.json_metadata)
             except JSONDecodeError:
                 continue
-
+            except TypeError:
+                continue
+        except TypeError:
+            try:
+                json_ = json.loads(row.json_metadata)
+            except JSONDecodeError:
+                continue
+            except TypeError:
+                continue
         #try:
             # name and about must be in profile. and about must not be empty
         #    assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
         #except AssertionError:
         #    continue
 
-        profile = json_["profile"]
+        #profile = json_.get("profile",{}) if bool(json_) else {}
+
+        if bool(json_) and type(json_) is dict:
+            profile = json_.get("profile", {})
+        else:
+            profile = {}
 
         a = AccountCache()
         a.name = row.name
-        a.full_name = profile["name"]
-        a.about = profile["about"]
+        a.full_name = profile.get("name", "").replace("\x00", "")
+        a.about = profile.get("about", "").replace("\x00", "")
         a.reputation = row.reputation
 
         db_session.add(a)
