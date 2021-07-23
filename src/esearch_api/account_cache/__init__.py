@@ -95,6 +95,7 @@ def worker():
             json_
         except NameError:
             json_ = {}
+            profile = {}
         else:
             if bool(json_) and type(json_) is dict:
                 profile = json_.get("profile", {})
