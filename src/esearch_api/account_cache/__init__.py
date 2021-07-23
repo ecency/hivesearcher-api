@@ -51,7 +51,7 @@ def worker():
                  AS drv2) AS drv3
           LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author LIMIT 4000""")
 
-    rows = db_engine.execute(sql, min_rep=min_rep)
+    rows = db_engine.execute(sql)
 
     db_engine.dispose()
 
@@ -67,22 +67,22 @@ def worker():
             try:
                 json_ = json.loads(row.json_metadata)
             except JSONDecodeError:
-                continue
+                pass
             except TypeError:
-                continue
+                pass
             except ValueError:
-                continue
+                pass
         except TypeError:
             try:
                 json_ = json.loads(row.json_metadata)
             except JSONDecodeError:
-                continue
+                pass
             except TypeError:
-                continue
+                pass
             except ValueError:
-                continue
+                pass
         except ValueError:
-            continue
+            pass
         #try:
             # name and about must be in profile. and about must not be empty
         #    assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
@@ -91,10 +91,15 @@ def worker():
 
         #profile = json_.get("profile",{}) if bool(json_) else {}
 
-        if bool(json_) and type(json_) is dict:
-            profile = json_.get("profile", {})
+        try:
+            json_
+        except NameError:
+            json_ = {}
         else:
-            profile = {}
+            if bool(json_) and type(json_) is dict:
+                profile = json_.get("profile", {})
+            else:
+                profile = {}
 
         a = AccountCache()
         a.name = row.name
