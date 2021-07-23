@@ -70,6 +70,8 @@ def worker():
                 continue
             except TypeError:
                 continue
+            except ValueError:
+                continue
         except TypeError:
             try:
                 json_ = json.loads(row.json_metadata)
@@ -77,6 +79,10 @@ def worker():
                 continue
             except TypeError:
                 continue
+            except ValueError:
+                continue
+        except ValueError:
+            continue
         #try:
             # name and about must be in profile. and about must not be empty
         #    assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
