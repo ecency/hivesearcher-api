@@ -61,6 +61,10 @@ def worker():
     db_session.query(AccountCache).delete()
 
     for row in rows:
+
+        json_ = {}
+        profile = {}
+
         try:
             json_ = json.loads(row.posting_json_metadata)
         except JSONDecodeError:
@@ -90,8 +94,6 @@ def worker():
         #    continue
 
         #profile = json_.get("profile",{}) if bool(json_) else {}
-
-        profile = {}
 
         try:
             json_
