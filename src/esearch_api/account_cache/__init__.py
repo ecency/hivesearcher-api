@@ -91,6 +91,8 @@ def worker():
 
         #profile = json_.get("profile",{}) if bool(json_) else {}
 
+        profile = {}
+
         try:
             json_
         except NameError:
