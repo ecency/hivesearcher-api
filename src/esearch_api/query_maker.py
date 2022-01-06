@@ -51,10 +51,20 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
         ]
     elif user_sort == 'newest':
         sort = {
-            "created_at": {
-                "order": "desc"
-            }
+            "created_at": {"order": "desc"}
         }
+    elif user_sort == 'children':
+        sort = [
+            {"children": {"order": "desc"}},
+            {"created_at": {"order": "desc"}},
+            {"author_rep": {"order": "desc"}}
+        ]
+    elif user_sort == 'controversial':
+        sort = [
+            {"children": {"order": "desc"}},
+            {"created_at": {"order": "desc"}},
+            {"up_votes": {"order": "asc"}}
+        ]
     else:
         sort = {}
 
