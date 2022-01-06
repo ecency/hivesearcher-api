@@ -98,7 +98,7 @@ class Search(Resource):
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
         parser.add_argument('q', required=True, type=query_validator, location=['json'])
-        parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
+        parser.add_argument('sort', choices=('popularity', 'newest', 'relevance', 'children', 'controversial'), default='relevance',
                             location=['json'])
         parser.add_argument('since', type=time_type, location=['json'])
         parser.add_argument('hide_low', type=int, choices=(1, 0), default=0, location=['json'])
