@@ -104,11 +104,13 @@ class Search(Resource):
 
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
-        parser.add_argument('q', required=True, type=query_validator, location=['json'])
+        parser.add_argument('q', required=True,
+                            type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance', 'children', 'controversial'), default='relevance',
                             location=['json'])
         parser.add_argument('since', type=time_type, location=['json'])
-        parser.add_argument('hide_low', type=int, choices=(1, 0), default=0, location=['json'])
+        parser.add_argument('hide_low', type=int, choices=(
+            1, 0), default=0, location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
 
@@ -118,7 +120,8 @@ class Search(Resource):
                                      user_sort=args['sort'])
 
         try:
-            res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
+            res = es.search(index=ES_INDEX_NAME, body=query_body,
+                            scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
         except elasticsearch.ElasticsearchException:
             # Return empty when an error occured
             rv = OrderedDict([('took', 1), ('hits', 0), ('results', [])])
@@ -138,7 +141,8 @@ class Search(Resource):
         for hit in res['hits']['hits']:
             results.append(make_result(hit))
 
-        rv = OrderedDict([('took', took), ('hits', total_hits), ('results', results)])
+        rv = OrderedDict(
+            [('took', took), ('hits', total_hits), ('results', results)])
 
         if len(results) >= RESULT_PAGE_SIZE:
             rv['scroll_id'] = res['_scroll_id']
@@ -151,12 +155,15 @@ class SearchPaged(Resource):
 
     def post(self, **kwargs):
         parser = reqparse.RequestParser(trim=True)
-        parser.add_argument('q', required=True, type=query_validator, location=['json'])
+        parser.add_argument('q', required=True,
+                            type=query_validator, location=['json'])
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('since', type=time_type, location=['json'])
-        parser.add_argument('hide_low', type=int, choices=(1, 0), default=0, location=['json'])
-        parser.add_argument('page', default=1, choices=(set(range(1, 11))), type=int, location=['json'])
+        parser.add_argument('hide_low', type=int, choices=(
+            1, 0), default=0, location=['json'])
+        parser.add_argument('page', default=1, choices=(
+            set(range(1, 11))), type=int, location=['json'])
         args = parser.parse_args()
 
         query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
@@ -167,7 +174,8 @@ class SearchPaged(Resource):
             res = es.search(index=ES_INDEX_NAME, body=query_body)
         except elasticsearch.ElasticsearchException:
             # Return empty when an error occurred
-            rv = OrderedDict([('took', 1), ('hits', 0), ('pages', 0), ('results', [])])
+            rv = OrderedDict(
+                [('took', 1), ('hits', 0), ('pages', 0), ('results', [])])
             return rv, 200
 
         took = ms_to_s(res['took'])
@@ -179,6 +187,7 @@ class SearchPaged(Resource):
         for hit in res['hits']['hits']:
             results.append(make_result(hit))
 
-        rv = OrderedDict([('took', took), ('hits', total_hits), ('pages', pages), ('results', results)])
+        rv = OrderedDict([('took', took), ('hits', total_hits),
+                         ('pages', pages), ('results', results)])
 
         return rv, 200
