@@ -59,9 +59,7 @@ def make_result(doc):
         if not clean:
             return date_parser.parse(str_date).replace(tzinfo=pytz.utc).isoformat()
         else:
-            dt = date_parser.parse(str_date)
-            dt.microsecond = 0
-            return dt.isoformat('T')
+            return date_parser.parse(str_date).replace(microsecond=0).isoformat('T')
 
     source = doc['_source']
 
