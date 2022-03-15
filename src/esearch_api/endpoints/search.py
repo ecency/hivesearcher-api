@@ -80,6 +80,7 @@ def make_result(doc):
         ('category', source['category']),
         ('children', source['children']),
         ('author_rep', source['author_rep']),
+        ('author_reputation', source['author_rep']),
         ('title', source['title']),
         ('title_marked', title_marked),
         ('body', source['body']),
