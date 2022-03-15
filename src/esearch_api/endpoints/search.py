@@ -55,8 +55,13 @@ def query_validator(q):
 
 
 def make_result(doc):
-    def format_date(str_date):
-        return date_parser.parse(str_date).replace(tzinfo=pytz.utc).isoformat()
+    def format_date(str_date, clean=False):
+        if clean:
+            return date_parser.parse(str_date).replace(tzinfo=pytz.utc).isoformat()
+        else:
+            dt = date_parser.parse(str_date)
+            dt.microsecond = 0
+            return dt.isoformat('T')
 
     source = doc['_source']
 
@@ -86,7 +91,9 @@ def make_result(doc):
         ('total_votes', source['total_votes']),
         ('up_votes', source['up_votes']),
         ('created_at', format_date(source['created_at'])),
+        ('created', format_date(source['created_at'], True)),
         ('tags', source['tags']),
+        ('json_metadata', OrderedDict([('tags', source['tags'])])),
         ('app', source['app']),
         ('depth', source['depth'])
     ])
