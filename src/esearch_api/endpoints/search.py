@@ -56,7 +56,7 @@ def query_validator(q):
 
 def make_result(doc):
     def format_date(str_date, clean=False):
-        if clean:
+        if not clean:
             return date_parser.parse(str_date).replace(tzinfo=pytz.utc).isoformat()
         else:
             dt = date_parser.parse(str_date)
