@@ -62,6 +62,7 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
     elif user_sort == 'controversial':
         sort = [
             {"rshares": {"order": "asc"}},
+            {"author_rep": {"order": "desc"}},
             {"children": {"order": "desc"}},
             {"created_at": {"order": "desc"}}
         ]
