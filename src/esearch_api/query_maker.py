@@ -2,7 +2,7 @@ from collections import OrderedDict
 from esearch_api.constants import RESULT_PAGE_SIZE
 
 
-def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None):
+def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None, votes=None):
     # setup filters
     must_filters = []
 
@@ -18,6 +18,9 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
 
     if hide_low:
         must_filters.append({'range': {'payout': {'gte': 0.05}}})
+
+    if votes is not None:
+        must_filters.append({'range': {'total_votes': {'gte': votes}}})
 
     # append tag filters
     for tag in user_query.tags:
@@ -61,11 +64,9 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None)
         ]
     elif user_sort == 'controversial':
         sort = [
-            {"up_votes": {"order": "asc"}},
-            {"rshares": {"order": "desc"}},
-            {"total_votes": {"order": "desc"}},
-            {"author_rep": {"order": "desc"}},
-            {"children": {"order": "desc"}},
+            {"rshares": {"order": "asc"}},
+            {"flag_weight": {"order": "desc"}},
+            {"payout": {"order": "desc"}},
             {"created_at": {"order": "desc"}}
         ]
     else:

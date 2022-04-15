@@ -108,6 +108,7 @@ class Search(Resource):
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance', 'children', 'controversial'), default='relevance',
                             location=['json'])
         parser.add_argument('since', type=time_type, location=['json'])
+        parser.add_argument('votes', type=int, location=['json'])
         parser.add_argument('hide_low', type=int, choices=(
             1, 0), default=0, location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
@@ -116,7 +117,7 @@ class Search(Resource):
         scroll_id = args['scroll_id']
 
         query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
-                                     user_sort=args['sort'])
+                                     user_sort=args['sort'], votes=args['votes'])
 
         try:
             res = es.search(index=ES_INDEX_NAME, body=query_body,
@@ -159,6 +160,7 @@ class SearchPaged(Resource):
         parser.add_argument('sort', choices=('popularity', 'newest', 'relevance'), default='relevance',
                             location=['json'])
         parser.add_argument('since', type=time_type, location=['json'])
+        parser.add_argument('votes', type=int, location=['json'])
         parser.add_argument('hide_low', type=int, choices=(
             1, 0), default=0, location=['json'])
         parser.add_argument('page', default=1, choices=(
@@ -166,7 +168,7 @@ class SearchPaged(Resource):
         args = parser.parse_args()
 
         query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
-                                     user_sort=args['sort'])
+                                     user_sort=args['sort'], votes=args['votes'])
         query_body['from'] = (args['page'] - 1) * RESULT_PAGE_SIZE
 
         try:
