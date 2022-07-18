@@ -44,7 +44,6 @@ class SearchAccount(Resource):
                 ('name', x.name),
                 ('full_name', x.full_name),
                 ('about', x.about),
-                ('updated', x.updated),
                 ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))
             ]) for x in rows]
 
