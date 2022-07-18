@@ -27,10 +27,10 @@ class SearchAccount(Resource):
         db_session = session_maker()
 
         query = db_session.query(AccountCache)
-        min_date = datetime.utcnow() - timedelta(days=365)
         
         if random:
-            query = query.filter(AccountCache.about != '').filter(AccountCache.full_name != '').filter(AccountCache.updated >= min_date).order_by(func.random())
+            min_date = datetime.utcnow() - timedelta(days=365)
+            query = query.filter(func.DATE(AccountCache.updated) >= min_date).filter(AccountCache.about != '').filter(AccountCache.full_name != '').order_by(func.random())
 
         if q:
             q_f = '%{}%'.format(q)
