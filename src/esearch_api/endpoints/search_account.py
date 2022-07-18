@@ -30,7 +30,7 @@ class SearchAccount(Resource):
         
         if random:
             min_date = datetime.utcnow() - timedelta(days=365)
-            query = query.filter(func.DATE(AccountCache.updated) >= min_date).filter(AccountCache.about != '').filter(AccountCache.full_name != '').order_by(func.random())
+            query = query.filter(AccountCache.updated > min_date).filter(AccountCache.about != '').filter(AccountCache.full_name != '').order_by(func.random())
 
         if q:
             q_f = '%{}%'.format(q)
