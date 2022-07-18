@@ -2,7 +2,6 @@ import json
 import os
 import time
 from json.decoder import JSONDecodeError
-from dateutil import parser as date_parser
 
 from sqlalchemy import create_engine, text
 
@@ -110,7 +109,7 @@ def worker():
 
         a = AccountCache()
         a.name = row.name
-        a.updated = date_parser.parse(row.lastread_at).replace(microsecond=0).isoformat('T')
+        a.updated = row.lastread_at
         a.full_name = profile.get("name", "").replace("\x00", "")
         a.about = profile.get("about", "").replace("\x00", "")
         a.reputation = row.reputation
