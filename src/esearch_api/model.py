@@ -97,7 +97,7 @@ class AccountCache(Base):
 
     reputation = Column('reputation', BigInteger, nullable=False)
 
-    updated = Column('updated', DateTime(timezone=True), nullable=False, default=now_utc)
+    updated = Column('updated', DateTime(timezone=True), nullable=False)
 
     created = Column('created', DateTime(timezone=True), nullable=False, default=now_utc)
 
