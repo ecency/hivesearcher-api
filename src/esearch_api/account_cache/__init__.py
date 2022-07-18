@@ -2,6 +2,7 @@ import json
 import os
 import time
 from json.decoder import JSONDecodeError
+from dateutil import parser as date_parser
 
 from sqlalchemy import create_engine, text
 
@@ -24,7 +25,8 @@ def worker():
           name,
           json_metadata,
           posting_json_metadata,
-          reputation
+          reputation,
+          lastread_at
         FROM hive_accounts WHERE name <>''""")
 
     sql2 = text("""SELECT
@@ -108,6 +110,7 @@ def worker():
 
         a = AccountCache()
         a.name = row.name
+        a.updated = date_parser.parse(row.lastread_at).replace(microsecond=0).isoformat('T')
         a.full_name = profile.get("name", "").replace("\x00", "")
         a.about = profile.get("about", "").replace("\x00", "")
         a.reputation = row.reputation

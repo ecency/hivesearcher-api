@@ -3,12 +3,13 @@ from collections import OrderedDict
 from flask_restful import Resource
 from flask_restful import reqparse
 from sqlalchemy import or_, and_, func
+from datetime import timedelta
 
 from esearch_api.auth import authenticate
 from esearch_api.db import session_maker
 from esearch_api.endpoints.helper import reputation_to_score
 from esearch_api.model import AccountCache
-
+from esearch_api.util import now_utc
 
 class SearchAccount(Resource):
     method_decorators = [authenticate]
@@ -27,9 +28,10 @@ class SearchAccount(Resource):
         db_session = session_maker()
 
         query = db_session.query(AccountCache)
-
+        min_date = now_utc() - timedelta(days=365)
+        
         if random:
-            query = query.filter(AccountCache.about != '').filter(AccountCache.full_name != '').order_by(func.random())
+            query = query.filter(AccountCache.about != '').filter(AccountCache.full_name != '').filter(AccountCache.updated >= min_date).order_by(func.random())
 
         if q:
             q_f = '%{}%'.format(q)
@@ -43,6 +45,7 @@ class SearchAccount(Resource):
                 ('name', x.name),
                 ('full_name', x.full_name),
                 ('about', x.about),
+                ('updated', x.updated),
                 ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))
             ]) for x in rows]
 
