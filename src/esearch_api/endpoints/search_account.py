@@ -29,7 +29,7 @@ class SearchAccount(Resource):
         query = db_session.query(AccountCache)
         
         if random:
-            min_date = datetime.utcnow() - timedelta(days=365)
+            min_date = datetime.utcnow() - timedelta(days=30)
             query = query.filter(AccountCache.updated > min_date).filter(AccountCache.about != '').filter(AccountCache.full_name != '').order_by(func.random())
 
         if q:
