@@ -7,9 +7,9 @@ from sqlalchemy import create_engine, text
 from esearch_api.auth import authenticate
 from esearch_api.util import assert_env_vars
 
-assert_env_vars('HIVE_DB_URI')
+assert_env_vars('ESYNC_URI')
 
-db_url = os.environ.get('HIVE_DB_URI')
+db_url = os.environ.get('ESYNC_URI')
 db_engine = create_engine(db_url)
 
 
