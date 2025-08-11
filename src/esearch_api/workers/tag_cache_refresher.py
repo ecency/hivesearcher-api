@@ -255,17 +255,20 @@ def aggregate_counts(buckets):
     return items
 
 def process_range(start, end, buckets):
-    """Inclusive range [start, end]. Uses block_range when possible."""
     if end < start:
         return 0
     count = end - start + 1
     added = 0
     blocks = rpc.get_block_range(start, count)
+    use_fallback = True
     if isinstance(blocks, list) and blocks:
+        # Check if at least one block has transactions with operations
         for blk in blocks:
-            if blk:
+            if blk and blk.get("transactions"):
+                use_fallback = False
                 added += process_block_into_buckets(blk, buckets)
-    else:
+        # If blocks existed but were thin, fall back below for the rest
+    if not blocks or use_fallback:
         for bn in range(start, end + 1):
             blk = get_block(bn)
             if blk:
