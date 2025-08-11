@@ -16,12 +16,12 @@ from esearch_api.model import TagCache
 RPC_NODES = [x.strip() for x in os.getenv("HIVE_RPC", "https://api.hive.blog,https://api.openhive.network").split(",") if x.strip()]
 STATE_FILE = os.getenv("TAG_STATE_FILE", "/var/lib/esearch/tag_cache_state.json")
 TAG_WINDOW_DAYS = int(os.getenv("TAG_WINDOW_DAYS", "365"))
-TAG_MIN_REPEAT = int(os.getenv("TAG_MIN_REPEAT", "5"))
+TAG_MIN_REPEAT = int(os.getenv("TAG_MIN_REPEAT", "2"))
 SLEEP_SECONDS = int(os.getenv("TAG_SLEEP_SECONDS", "10"))
-BATCH_BLOCKS = int(os.getenv("TAG_BATCH_BLOCKS", "500"))
+BATCH_BLOCKS = int(os.getenv("TAG_BATCH_BLOCKS", "100"))
 BOOTSTRAP_BLOCKS = int(os.getenv("TAG_BOOTSTRAP_BLOCKS", "100000"))  # first-run only
 RPC_TIMEOUT = int(os.getenv("TAG_RPC_TIMEOUT", "6"))
-BLOCK_RANGE_MAX = int(os.getenv("TAG_BLOCK_RANGE_MAX", "1000"))
+BLOCK_RANGE_MAX = int(os.getenv("TAG_BLOCK_RANGE_MAX", "500"))
 FORWARD_PRIORITY_GAP = int(os.getenv("TAG_FORWARD_PRIORITY_GAP", "500"))  # if head-last > this, prefer forward
 VERBOSE = int(os.getenv("TAG_VERBOSE", "1"))
 
