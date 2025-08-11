@@ -1,127 +1,193 @@
-import json
 import os
 import time
+import json
+from datetime import datetime, timedelta
 from json.decoder import JSONDecodeError
+from typing import List, Dict, Any, Iterable
 
-from sqlalchemy import create_engine, text
+import requests
+from requests.exceptions import RequestException
 
 from esearch_api.db import session_maker
 from esearch_api.model import AccountCache
-from esearch_api.util import assert_env_vars
 
-assert_env_vars('HIVE_DB_URI')
+# ---------------------------
+# Config via env
+# ---------------------------
+RPC_NODES = [x.strip() for x in os.getenv("HIVE_RPC", "https://api.hive.blog,https://api.openhive.network").split(",") if x.strip()]
+BATCH_SIZE = int(os.getenv("AC_BATCH_SIZE", "100"))                  # get_accounts batch size (<=100)
+SLEEP_SECONDS = int(os.getenv("AC_SLEEP_SECONDS", "3600"))           # main loop sleep
+ACTIVE_DAYS = int(os.getenv("AC_ACTIVE_DAYS", "365"))                 # only keep accounts active in last N days
+PREFIX_LIMIT = int(os.getenv("AC_PREFIX_LIMIT", "200"))              # how many names per prefix from lookup_accounts
+MIN_REP = int(os.getenv("AC_MIN_REP", "0"))                          # optional raw reputation floor (int64 style)
+HARD_LIMIT = int(os.getenv("AC_HARD_LIMIT", "5000"))                 # safety cap per cycle
 
-db_url = os.environ.get('HIVE_DB_URI')
+# a-z and digits: broad enough to discover most accounts without Hivemind
+PREFIXES = [str(d) for d in range(10)] + [chr(c) for c in range(ord('a'), ord('z') + 1)]
 
+# ---------------------------
+# RPC helpers
+# ---------------------------
+class RpcClient:
+    def __init__(self, nodes: List[str]):
+        self.nodes = nodes
+        self.idx = 0
 
-def worker():
-    # get some popular users from last 60000 posts
+    @property
+    def url(self):
+        return self.nodes[self.idx % len(self.nodes)]
 
-    min_rep = "13466634908505"  # reputation around 62
+    def rotate(self):
+        self.idx += 1
 
-    db_engine = create_engine(db_url)
-    sql = text("""SELECT
-          name,
-          json_metadata,
-          posting_json_metadata,
-          reputation,
-          lastread_at
-        FROM hive_accounts WHERE name <>''""")
-
-    sql2 = text("""SELECT
-          drv3.author AS name,
-          ac.json_metadata,
-          ac.posting_json_metadata,
-          ac.reputation
-        FROM (
-               SELECT DISTINCT author
-               FROM (
-                      SELECT *
-                      FROM (
-                             SELECT
-                               ha_pp.name       AS author,
-                               ha_pp.reputation AS author_rep
-                             FROM hive_posts hp
-                               JOIN hive_accounts ha_pp ON ha_pp.id = hp.author_id
-                             WHERE hp.depth = 0
-                             ORDER BY hp.id DESC
-                             LIMIT 60000
-                           ) AS drv1
-                      WHERE author_rep >= :min_rep
-                      ORDER BY author_rep DESC)
-                 AS drv2) AS drv3
-          LEFT JOIN hive_accounts AS ac ON ac.name = drv3.author LIMIT 4000""")
-
-    rows = db_engine.execute(sql)
-
-    db_engine.dispose()
-
-    db_session = session_maker()
-
-    # delete old records
-    db_session.query(AccountCache).delete()
-
-    for row in rows:
-
-        json_ = {}
-        profile = {}
-
-        try:
-            json_ = json.loads(row.posting_json_metadata)
-        except JSONDecodeError:
+    def call(self, method: str, params: list, timeout=25) -> Any:
+        payload = {"jsonrpc": "2.0", "id": 1, "method": f"condenser_api.{method}", "params": params}
+        tries = 0
+        last_err = None
+        while tries < len(self.nodes):
             try:
-                json_ = json.loads(row.json_metadata)
-            except JSONDecodeError:
-                pass
-            except TypeError:
-                pass
-            except ValueError:
-                pass
-        except TypeError:
-            try:
-                json_ = json.loads(row.json_metadata)
-            except JSONDecodeError:
-                pass
-            except TypeError:
-                pass
-            except ValueError:
-                pass
-        except ValueError:
-            pass
-        #try:
-            # name and about must be in profile. and about must not be empty
-        #    assert "profile" in json_ and "name" in json_["profile"] and "about" in json_["profile"] and json_["profile"]["about"].strip() != ""
-        #except AssertionError:
-        #    continue
+                r = requests.post(self.url, json=payload, timeout=timeout)
+                r.raise_for_status()
+                j = r.json()
+                if "error" in j:
+                    raise RuntimeError(f"RPC error from {self.url}: {j['error']}")
+                return j["result"]
+            except (RequestException, ValueError, RuntimeError) as e:
+                last_err = e
+                self.rotate()
+                tries += 1
+                time.sleep(0.5)
+        raise RuntimeError(f"All RPC nodes failed: {last_err}")
 
-        #profile = json_.get("profile",{}) if bool(json_) else {}
+rpc = RpcClient(RPC_NODES)
 
+def lookup_accounts(prefix: str, limit: int) -> List[str]:
+    # returns list of names for prefix; may include empty/full matches
+    return rpc.call("lookup_accounts", [prefix, limit]) or []
+
+def get_accounts(names: List[str]) -> List[Dict[str, Any]]:
+    if not names:
+        return []
+    return rpc.call("get_accounts", [names]) or []
+
+# ---------------------------
+# Parsing helpers
+# ---------------------------
+def _parse_dt(s: str) -> datetime | None:
+    if not s or not isinstance(s, str):
+        return None
+    try:
+        # Hive RPC returns "YYYY-MM-DDTHH:MM:SS"
+        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        return None
+
+def extract_profile(acc: Dict[str, Any]) -> Dict[str, str]:
+    for key in ("posting_json_metadata", "json_metadata"):
         try:
-            json_
-        except NameError:
-            json_ = {}
-            profile = {}
-        else:
-            if bool(json_) and type(json_) is dict:
-                profile = json_.get("profile", {})
-            else:
-                profile = {}
+            raw = acc.get(key) or ""
+            obj = json.loads(raw) if isinstance(raw, str) else (raw or {})
+            if isinstance(obj, dict):
+                p = obj.get("profile") or {}
+                if isinstance(p, dict):
+                    return {
+                        "name": (p.get("name") or "").replace("\x00", ""),
+                        "about": (p.get("about") or "").replace("\x00", ""),
+                    }
+        except (JSONDecodeError, ValueError, TypeError):
+            continue
+    return {"name": "", "about": ""}
 
-        a = AccountCache()
-        a.name = row.name
-        a.updated = row.lastread_at
-        a.full_name = profile.get("name", "").replace("\x00", "")
-        a.about = profile.get("about", "").replace("\x00", "")
-        a.reputation = row.reputation
+def account_activity_dt(acc: Dict[str, Any]) -> datetime | None:
+    return _parse_dt(acc.get("last_post")) or _parse_dt(acc.get("last_vote_time"))
 
-        db_session.add(a)
+def rep_ok(acc: Dict[str, Any]) -> bool:
+    if MIN_REP <= 0:
+        return True
+    try:
+        # RPC returns raw int64 reputation as string
+        raw = int(acc.get("reputation", 0))
+        return raw >= MIN_REP
+    except Exception:
+        return False
 
-    # commit & close
-    db_session.commit()
-    db_session.close()
+# ---------------------------
+# Discovery & refresh
+# ---------------------------
+def discover_candidate_names() -> List[str]:
+    """Collect candidate names by querying multiple prefixes and deduping."""
+    names: list[str] = []
+    seen = set()
+    for p in PREFIXES:
+        batch = lookup_accounts(p, PREFIX_LIMIT)
+        for n in batch:
+            if n and n not in seen:
+                seen.add(n)
+                names.append(n)
+        if len(names) >= HARD_LIMIT:
+            break
+    return names[:HARD_LIMIT]
 
+def chunks(it: Iterable[str], size: int) -> Iterable[List[str]]:
+    buf = []
+    for x in it:
+        buf.append(x)
+        if len(buf) >= size:
+            yield buf
+            buf = []
+    if buf:
+        yield buf
+
+def refresh_once():
+    candidates = discover_candidate_names()
+
+    # hydrate accounts
+    accs: list[Dict[str, Any]] = []
+    for group in chunks(candidates, BATCH_SIZE):
+        accs.extend(get_accounts(group))
+
+    # filter & map to AccountCache rows
+    cutoff = datetime.utcnow() - timedelta(days=ACTIVE_DAYS)
+    keep: list[Dict[str, Any]] = []
+    for acc in accs:
+        if not rep_ok(acc):
+            continue
+        prof = extract_profile(acc)
+        when = account_activity_dt(acc)
+        if when and when > cutoff and (prof["name"] or prof["about"]):
+            keep.append({
+                "name": acc["name"],
+                "updated": when,
+                "full_name": prof["name"],
+                "about": prof["about"],
+                "reputation": acc.get("reputation"),
+            })
+
+    if not keep:
+        return
+
+    # upsert
+    session = session_maker()
+    try:
+        for row in keep:
+            existing = session.query(AccountCache).get(row["name"])
+            if existing is None:
+                existing = AccountCache()
+                existing.name = row["name"]
+            existing.updated = row["updated"]
+            existing.full_name = row["full_name"]
+            existing.about = row["about"]
+            existing.reputation = row["reputation"]
+            session.merge(existing)
+        session.commit()
+    finally:
+        session.close()
 
 def main():
     while True:
-        worker()
-        time.sleep(3600)
+        try:
+            refresh_once()
+        except Exception as e:
+            # don't crash the loop; log if you have logger
+            print(f"[account_cache_refresher] error: {e}", flush=True)
+        time.sleep(SLEEP_SECONDS)
