@@ -176,7 +176,18 @@ def window_target_date(now_dt):
     # matches prune cutoff logic below
     return now_dt.date() - timedelta(days=TAG_WINDOW_DAYS)
 
-# ---------------- Core ----------------
+def op_name_and_value(op):
+    # condenser: ["comment", {...}]
+    if isinstance(op, list) and len(op) == 2:
+        return op[0], (op[1] or {})
+    # block_api / appbase: {"type": "comment_operation", "value": {...}}
+    if isinstance(op, dict):
+        t = op.get("type", "")
+        if isinstance(t, str) and t.endswith("_operation"):
+            t = t[:-11]  # strip "_operation"
+        return t, (op.get("value") or {})
+    return None, None
+
 def process_block_into_buckets(block, buckets):
     ts = block.get("timestamp")
     day = ymd_from_timestamp(ts)
@@ -185,18 +196,19 @@ def process_block_into_buckets(block, buckets):
 
     added = 0
     for tx in block.get("transactions", []):
-        for op in tx.get("operations", []):
-            if not isinstance(op, list) or len(op) != 2:
+        for raw_op in tx.get("operations", []):
+            name, data = op_name_and_value(raw_op)
+            if name != "comment":
                 continue
-            if op[0] != "comment":
-                continue
-            data = op[1] or {}
+            # root posts only
             if data.get("parent_author"):
                 continue
 
+            # collect raw tags
             raw = data.get("json_metadata") or ""
             tags = extract_tags_from_json_meta(raw)
 
+            # also treat category/parent_permlink as a tag (skip numeric hive-IDs)
             cat = data.get("parent_permlink") or data.get("category")
             if isinstance(cat, str) and cat and not is_numeric_community(cat.strip().lower()):
                 tags.append(cat)
