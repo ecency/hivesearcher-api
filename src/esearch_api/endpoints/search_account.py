@@ -74,8 +74,7 @@ class SearchAccount(Resource):
                     continue
 
                 # reputation_to_score already accepts str or int
-                rep_raw = acc.get('reputation', 0)
-                rep_score = float(f"{reputation_to_score(rep_raw):.2f}")
+                rep_score = reputation_to_score(acc.get('reputation', 0))
 
                 # ISO timestamps from RPC sort correctly as strings
                 last_activity = acc.get('last_post') or acc.get('last_vote_time') or ""
