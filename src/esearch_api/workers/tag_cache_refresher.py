@@ -189,6 +189,8 @@ def op_name_and_value(op):
     return None, None
 
 def process_block_into_buckets(block, buckets):
+    if isinstance(block, dict) and "block" in block:
+        block = block["block"]
     ts = block.get("timestamp")
     day = ymd_from_timestamp(ts)
     if not day:
@@ -260,19 +262,32 @@ def process_range(start, end, buckets):
     count = end - start + 1
     added = 0
     blocks = rpc.get_block_range(start, count)
-    use_fallback = True
+
+    def _inner(b):
+        # unwrap appbase shape
+        return b.get("block") if isinstance(b, dict) and "block" in b else b
+
+    used_fallback = False
     if isinstance(blocks, list) and blocks:
-        # Check if at least one block has transactions with operations
-        for blk in blocks:
-            if blk and blk.get("transactions"):
-                use_fallback = False
+        # If none of the range blocks contain transactions, we’ll fall back.
+        any_tx = False
+        for b in blocks:
+            blk = _inner(b) or {}
+            if blk.get("transactions"):
+                any_tx = True
                 added += process_block_into_buckets(blk, buckets)
-        # If blocks existed but were thin, fall back below for the rest
-    if not blocks or use_fallback:
+        if not any_tx:
+            used_fallback = True
+
+    if not blocks or used_fallback:
+        # Fallback to condenser get_block which should include transactions
         for bn in range(start, end + 1):
-            blk = get_block(bn)
+            blk = get_block(bn) or {}
+            # Some nodes return {"block": {...}} here too; unwrap
+            blk = _inner(blk) or blk
             if blk:
                 added += process_block_into_buckets(blk, buckets)
+
     return added
 
 def refresh_once():
