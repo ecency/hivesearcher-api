@@ -1,4 +1,6 @@
+
 import os
+import re
 import json
 import time
 from datetime import datetime, timedelta
@@ -9,10 +11,29 @@ from requests.exceptions import RequestException
 
 from esearch_api.db import session_maker
 from esearch_api.model import TagCache
-import re
 
-TAG_RE = re.compile(r'^[a-z0-9\-]{1,24}$')     # classic Hive tag rules
-COMMUNITY_RE = re.compile(r'^hive-\d+$')       # numeric community IDs only
+# ---------------- Config ----------------
+RPC_NODES = [x.strip() for x in os.getenv("HIVE_RPC", "https://api.hive.blog,https://api.openhive.network").split(",") if x.strip()]
+STATE_FILE = os.getenv("TAG_STATE_FILE", "/var/lib/esearch/tag_cache_state.json")
+TAG_WINDOW_DAYS = int(os.getenv("TAG_WINDOW_DAYS", "365"))
+TAG_MIN_REPEAT = int(os.getenv("TAG_MIN_REPEAT", "5"))
+SLEEP_SECONDS = int(os.getenv("TAG_SLEEP_SECONDS", "60"))  # dial back up (e.g., 3600) after initial sync
+BATCH_BLOCKS = int(os.getenv("TAG_BATCH_BLOCKS", "500"))   # process up to this many blocks per tick
+BOOTSTRAP_BLOCKS = int(os.getenv("TAG_BOOTSTRAP_BLOCKS", "10512000"))  # ~365 days at 3s/block
+RPC_TIMEOUT = int(os.getenv("TAG_RPC_TIMEOUT", "6"))
+BLOCK_RANGE_MAX = int(os.getenv("TAG_BLOCK_RANGE_MAX", "1000"))  # typical node cap
+
+# Ensure state dir exists
+try:
+    d = os.path.dirname(STATE_FILE)
+    if d and not os.path.isdir(d):
+        os.makedirs(d)
+except Exception:
+    pass
+
+# ---------------- Tag normalization ----------------
+TAG_RE = re.compile(r'^[a-z0-9\-]{1,24}$')      # classic Hive tag rules
+COMMUNITY_RE = re.compile(r'^hive-\d+$')        # numeric community IDs only
 
 def is_numeric_community(tag):
     return isinstance(tag, str) and COMMUNITY_RE.match(tag) is not None
@@ -28,23 +49,6 @@ def normalize_tag(t):
         return None
     return t
 
-# ---------------- Config ----------------
-RPC_NODES = [x.strip() for x in os.getenv("HIVE_RPC", "https://api.hive.blog,https://api.openhive.network").split(",") if x.strip()]
-STATE_FILE = os.getenv("TAG_STATE_FILE", "/var/lib/esearch/tag_cache_state.json")
-TAG_WINDOW_DAYS = int(os.getenv("TAG_WINDOW_DAYS", "365"))
-TAG_MIN_REPEAT = int(os.getenv("TAG_MIN_REPEAT", "5"))
-SLEEP_SECONDS = int(os.getenv("TAG_SLEEP_SECONDS", "60")) # dial back up 3600 higher after initial sync
-BATCH_BLOCKS = int(os.getenv("TAG_BATCH_BLOCKS", "500"))          # process this many blocks per tick
-BOOTSTRAP_BLOCKS = int(os.getenv("TAG_BOOTSTRAP_BLOCKS", "10512000"))
-
-# Ensure state dir exists
-try:
-    d = os.path.dirname(STATE_FILE)
-    if d and not os.path.isdir(d):
-        os.makedirs(d)
-except Exception:
-    pass
-
 # ---------------- RPC ----------------
 class RpcClient(object):
     def __init__(self, nodes):
@@ -58,8 +62,7 @@ class RpcClient(object):
     def rotate(self):
         self.idx += 1
 
-    def call(self, method, params, timeout=20):
-        payload = {"jsonrpc": "2.0", "id": 1, "method": "condenser_api." + method, "params": params}
+    def _post(self, payload, timeout):
         tries, last_err = 0, None
         while tries < len(self.nodes):
             try:
@@ -75,6 +78,41 @@ class RpcClient(object):
                 tries += 1
                 time.sleep(0.3)
         raise RuntimeError("All RPC nodes failed: {0}".format(last_err))
+
+    def call(self, method, params, timeout=RPC_TIMEOUT):
+        payload = {"jsonrpc": "2.0", "id": 1, "method": "condenser_api." + method, "params": params}
+        return self._post(payload, timeout)
+
+    def call_raw(self, method, params, timeout=RPC_TIMEOUT):
+        # method like "block_api.get_block_range"
+        if isinstance(params, dict):
+            payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": [params]}
+        else:
+            payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+        return self._post(payload, timeout)
+
+    def get_block_range(self, start, count):
+        """Try block_api.get_block_range with common param shapes.
+           Returns a list of block dicts or None if unsupported."""
+        start = int(start); count = int(count)
+        if count <= 0:
+            return []
+        if count > BLOCK_RANGE_MAX:
+            count = BLOCK_RANGE_MAX
+        candidates = [
+            {"starting_block_num": start, "count": count},  # common
+            {"start": start, "count": count},               # alt
+            [start, count],                                 # positional
+        ]
+        for params in candidates:
+            try:
+                res = self.call_raw("block_api.get_block_range", params)
+                blocks = res.get("blocks") if isinstance(res, dict) else res
+                if isinstance(blocks, list):
+                    return blocks
+            except Exception:
+                pass
+        return None
 
 rpc = RpcClient(RPC_NODES)
 
@@ -117,10 +155,6 @@ def extract_tags_from_json_meta(raw):
         pass
     return tags
 
-def is_community(tag):
-    # exclude hive-xxxxx (communities)
-    return isinstance(tag, str) and tag.startswith("hive-")
-
 # ---------------- Core ----------------
 def process_block_into_buckets(block, buckets):
     ts = block.get("timestamp")
@@ -129,7 +163,6 @@ def process_block_into_buckets(block, buckets):
         return 0
 
     added = 0
-    # iterate ops
     for tx in block.get("transactions", []):
         for op in tx.get("operations", []):
             # op is like ["comment", { .. }]
@@ -141,10 +174,12 @@ def process_block_into_buckets(block, buckets):
             # root posts only
             if data.get("parent_author"):
                 continue
+
+            # collect raw tags
             raw = data.get("json_metadata") or ""
             tags = extract_tags_from_json_meta(raw)
 
-            # Sometimes category is used as a tag (older clients)
+            # Some clients use category/parent_permlink as a primary tag
             cat = data.get("parent_permlink") or data.get("category")
             if isinstance(cat, str) and cat and not is_numeric_community(cat.strip().lower()):
                 tags.append(cat)
@@ -152,13 +187,11 @@ def process_block_into_buckets(block, buckets):
             if not tags:
                 continue
 
-            # count
+            # normalize & de-dupe per post; keep non-numeric hive-*
             day_bucket = buckets.setdefault(day, {})
-
-            # NEW: normalize + per-post dedupe, and keep non-numeric hive-* tags
             seen = set()
             for t in tags:
-                nt = normalize_tag(t)   # lowercases, validates, drops numeric communities
+                nt = normalize_tag(t)
                 if nt and nt not in seen:
                     seen.add(nt)
                     day_bucket[nt] = int(day_bucket.get(nt, 0)) + 1
@@ -168,7 +201,7 @@ def process_block_into_buckets(block, buckets):
 def prune_old_buckets(buckets, now_dt):
     cutoff = now_dt.date() - timedelta(days=TAG_WINDOW_DAYS)
     to_del = []
-    for day in buckets.keys():
+    for day in list(buckets.keys()):
         try:
             d = datetime.strptime(day, "%Y-%m-%d").date()
             if d < cutoff:
@@ -179,7 +212,6 @@ def prune_old_buckets(buckets, now_dt):
         buckets.pop(k, None)
 
 def aggregate_counts(buckets):
-    # sum across days
     totals = {}
     for day, day_counts in buckets.items():
         if not isinstance(day_counts, dict):
@@ -190,9 +222,8 @@ def aggregate_counts(buckets):
             except Exception:
                 c = 0
             totals[tag] = totals.get(tag, 0) + c
-    # apply threshold
+    # apply threshold and sort desc
     totals = {k: v for (k, v) in totals.items() if v >= TAG_MIN_REPEAT}
-    # sort desc
     items = sorted(totals.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)
     return items
 
@@ -201,7 +232,9 @@ def refresh_once():
     buckets = state.get("buckets") or {}
     last = state.get("last_block")
 
+    print("[tag_cache] starting refresh_once")
     head = get_head_block_num()
+    print("[tag_cache] head={0}".format(head))
 
     # Bootstrap: if no last, start BOOTSTRAP_BLOCKS behind head (but not below 1)
     if last is None:
@@ -216,15 +249,29 @@ def refresh_once():
         items = aggregate_counts(buckets)
         upsert_tag_cache(items)
         save_state({"last_block": head, "buckets": buckets})
+        print("[tag_cache] up-to-date; tags_kept={0}".format(len(items)))
         return
 
     end = min(head, start + BATCH_BLOCKS - 1)
+    print("[tag_cache] last={0} start={1} end={2} batch={3}".format(last, start, end, BATCH_BLOCKS))
 
+    count = end - start + 1
     processed = 0
-    for bn in range(start, end + 1):
-        blk = get_block(bn)
-        if blk:
-            processed += process_block_into_buckets(blk, buckets)
+
+    # Fast path: block_api.get_block_range
+    blocks = rpc.get_block_range(start, count)
+    if isinstance(blocks, list) and blocks:
+        for blk in blocks:
+            if blk:
+                processed += process_block_into_buckets(blk, buckets)
+    else:
+        # Fallback to single-block calls
+        for bn in range(start, end + 1):
+            blk = get_block(bn)
+            if blk:
+                processed += process_block_into_buckets(blk, buckets)
+            if (bn - start) % 50 == 0:
+                print("[tag_cache] processed up to block {0}".format(bn))
 
     # prune window & aggregate
     now_dt = datetime.utcnow()
@@ -239,7 +286,6 @@ def refresh_once():
     state["buckets"] = buckets
     save_state(state)
 
-    # optional: log progress
     print("[tag_cache] blocks {0}-{1}/{2}, ops_added={3}, tags_kept={4}".format(
         start, end, head, processed, len(items)))
 
