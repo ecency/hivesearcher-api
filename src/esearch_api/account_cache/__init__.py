@@ -17,7 +17,7 @@ from esearch_api.model import AccountCache
 RPC_NODES = [x.strip() for x in os.getenv("HIVE_RPC", "https://api.hive.blog,https://api.openhive.network").split(",") if x.strip()]
 BATCH_SIZE = int(os.getenv("AC_BATCH_SIZE", "100"))                  # get_accounts batch size (<=100)
 SLEEP_SECONDS = int(os.getenv("AC_SLEEP_SECONDS", "3600"))           # main loop sleep
-ACTIVE_DAYS = int(os.getenv("AC_ACTIVE_DAYS", "365"))                 # only keep accounts active in last N days
+ACTIVE_DAYS = int(os.getenv("AC_ACTIVE_DAYS", "30"))                 # only keep accounts active in last N days
 PREFIX_LIMIT = int(os.getenv("AC_PREFIX_LIMIT", "200"))              # how many names per prefix from lookup_accounts
 MIN_REP = int(os.getenv("AC_MIN_REP", "0"))                          # optional raw reputation floor (int64 style)
 HARD_LIMIT = int(os.getenv("AC_HARD_LIMIT", "5000"))                 # safety cap per cycle
