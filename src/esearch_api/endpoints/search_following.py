@@ -9,11 +9,6 @@ from esearch_api.auth import authenticate
 from esearch_api.endpoints.helper import name_from_json, reputation_to_score
 from esearch_api.util import assert_env_vars
 
-assert_env_vars('HIVE_DB_URI')
-
-db_url = os.environ.get('HIVE_DB_URI')
-db_engine = create_engine(db_url)
-
 
 class SearchFollowing(Resource):
     method_decorators = [authenticate]
@@ -35,10 +30,10 @@ class SearchFollowing(Resource):
             ) AS drv1 WHERE name IS NOT NULL ORDER BY reputation DESC LIMIT 20
         """)
 
-        rows = db_engine.execute(sql, follower=follower, search=q)
+        rows = []
 
         rv = [OrderedDict(
-            [('name', x.name), ('full_name', name_from_json(x.json_metadata)), ('reputation', float("{:.2f}".format(reputation_to_score(x.reputation))))]) for x
+            [('name', x.name), ('full_name', name_from_json(x.json_metadata)), ('reputation', reputation_to_score(x.reputation))]) for x
               in rows]
 
         return rv
