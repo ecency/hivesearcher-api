@@ -121,7 +121,7 @@ class SearchAccount(Resource):
                 'name': x.name,
                 'full_name': x.full_name,
                 'about': x.about,
-                'reputation': float(f"{reputation_to_score(x.reputation):.2f}")
+                'reputation': reputation_to_score(x.get('reputation', 0))
             } for x in rows]
         finally:
             session.close()
