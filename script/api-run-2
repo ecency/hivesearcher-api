@@ -1,0 +1,38 @@
+#!/bin/bash
+
+PWD_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+BASE_DIR="$PWD_DIR/../"
+SRC_DIR="$PWD_DIR/../src"
+VENVDIR="$PWD_DIR/../venv"
+
+source "${BASE_DIR}/env.sh"
+
+cd $VENVDIR
+source bin/activate
+
+export PYTHONPATH=$SRC_DIR
+
+cd "$SRC_DIR/esearch_api"
+
+# Put socket/logs in neat dirs
+SOCKFILE="$BASE_DIR/run/api.sock"
+ERROR_LOG_FILE="$BASE_DIR/logs/api.err.log"
+ACCESS_LOG_FILE="$BASE_DIR/logs/api.out.log"
+
+mkdir -p "$(dirname "$SOCKFILE")" "$(dirname "$ERROR_LOG_FILE")"
+
+NUM_WORKERS=8
+TIMEOUT=20
+NAME="api"
+
+# Start Gunicorn (foreground; Supervisor will manage it)
+exec "$VENVDIR/bin/gunicorn" esearch_api.app:app \
+  --chdir "$SRC_DIR" \
+  --workers "$NUM_WORKERS" \
+  --timeout "$TIMEOUT" \
+  --name "$NAME" \
+  --bind "unix:$SOCKFILE" \
+  --log-level debug \
+  --error-logfile "$ERROR_LOG_FILE" \
+  --access-logfile "$ACCESS_LOG_FILE"
