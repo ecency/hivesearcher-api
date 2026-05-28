@@ -1,3 +1,4 @@
+import logging
 import math
 import os
 from collections import OrderedDict
@@ -15,6 +16,8 @@ from esearch_api.query_maker import make_query_body
 from esearch_api.user_query_parser import UserQueryString
 from esearch_api.util import assert_env_vars
 from esearch_api.util import ms_to_s
+
+logger = logging.getLogger(__name__)
 
 assert_env_vars('ES_URI', 'ES_INDEX')
 
@@ -124,22 +127,24 @@ class Search(Resource):
 
         scroll_id = args['scroll_id']
 
-        query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
-                                     user_sort=args['sort'], votes=args['votes'],
-                                     include_nsfw=bool(args['include_nsfw']))
-
         try:
-            res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME)
-        except (elasticsearch.ApiError, elasticsearch.TransportError):
-            # Return empty when an error occured
-            rv = OrderedDict([('took', 1), ('hits', 0), ('results', [])])
-            return rv, 200
-
-        if scroll_id:
-            try:
+            if scroll_id:
+                # Continue an existing result set. Do NOT reopen a search
+                # context here — that leaked a second scroll per paginated call.
                 res = es.scroll(scroll_id=scroll_id, scroll=SCROLL_LIFETIME)
-            except elasticsearch.exceptions.NotFoundError:
-                pass
+            else:
+                query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
+                                             user_sort=args['sort'], votes=args['votes'],
+                                             include_nsfw=bool(args['include_nsfw']))
+                res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME)
+        except elasticsearch.exceptions.NotFoundError:
+            # Scroll cursor expired — tell the client to stop, don't replay page 1.
+            return OrderedDict([('took', 1), ('hits', 0), ('results', [])]), 200
+        except (elasticsearch.ApiError, elasticsearch.TransportError):
+            # Log instead of failing silently so context exhaustion / cluster
+            # outages are visible rather than masquerading as empty results.
+            logger.exception('es search failed (paginating=%s)', bool(scroll_id))
+            return OrderedDict([('took', 1), ('hits', 0), ('results', [])]), 200
 
         took = ms_to_s(res['took'])
         total_hits = res['hits']['total']
@@ -153,8 +158,17 @@ class Search(Resource):
         rv = OrderedDict(
             [('took', took), ('hits', total_hits), ('results', results)])
 
+        new_scroll_id = res.get('_scroll_id')
         if len(results) >= RESULT_PAGE_SIZE:
-            rv['scroll_id'] = res['_scroll_id']
+            rv['scroll_id'] = new_scroll_id
+        elif new_scroll_id:
+            # Last/only page: release the context now instead of leaving it to
+            # expire. A per-query scroll left open is what exhausted
+            # max_open_scroll_context under load.
+            try:
+                es.clear_scroll(scroll_id=new_scroll_id)
+            except (elasticsearch.ApiError, elasticsearch.TransportError):
+                pass
 
         return rv, 200
 
