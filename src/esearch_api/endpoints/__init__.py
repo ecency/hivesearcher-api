@@ -1,4 +1,5 @@
 from esearch_api.endpoints.search import Search, SearchPaged
+from esearch_api.endpoints.similar import Similar
 from esearch_api.endpoints.search_follower import SearchFollower
 from esearch_api.endpoints.search_following import SearchFollowing
 from esearch_api.endpoints.search_path import SearchPath
