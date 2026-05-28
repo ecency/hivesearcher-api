@@ -1,6 +1,6 @@
 from flask import Flask
 from flask_restful import Api
-from werkzeug.contrib.fixers import ProxyFix
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_cors import CORS
 
 app = None
@@ -10,7 +10,7 @@ def __flask_setup():
     global app
 
     app = Flask(__name__)
-    app.wsgi_app = ProxyFix(app.wsgi_app)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
 def __api_setup():

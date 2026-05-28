@@ -21,7 +21,13 @@ assert_env_vars('ES_URI', 'ES_INDEX')
 ES_URI = os.environ.get('ES_URI')
 ES_INDEX_NAME = os.environ.get('ES_INDEX')
 
-es = elasticsearch.Elasticsearch(ES_URI)
+es = elasticsearch.Elasticsearch(
+    ES_URI,
+    basic_auth=(os.environ['ES_USER'], os.environ['ES_PASS']) if os.environ.get('ES_USER') else None,
+    ca_certs=os.environ.get('ES_CA'),
+    verify_certs=bool(os.environ.get('ES_CA')),
+    request_timeout=30,
+)
 
 
 def time_type(s):
@@ -111,30 +117,33 @@ class Search(Resource):
         parser.add_argument('votes', type=int, location=['json'])
         parser.add_argument('hide_low', type=int, choices=(
             1, 0), default=0, location=['json'])
+        parser.add_argument('include_nsfw', type=int, choices=(
+            1, 0), default=0, location=['json'])
         parser.add_argument('scroll_id', default='', location=['json'])
         args = parser.parse_args()
 
         scroll_id = args['scroll_id']
 
         query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
-                                     user_sort=args['sort'], votes=args['votes'])
+                                     user_sort=args['sort'], votes=args['votes'],
+                                     include_nsfw=bool(args['include_nsfw']))
 
         try:
-            res = es.search(index=ES_INDEX_NAME, body=query_body,
-                            scroll=SCROLL_LIFETIME, size=RESULT_PAGE_SIZE)
-        except elasticsearch.ElasticsearchException:
+            res = es.search(index=ES_INDEX_NAME, body=query_body, scroll=SCROLL_LIFETIME)
+        except (elasticsearch.ApiError, elasticsearch.TransportError):
             # Return empty when an error occured
             rv = OrderedDict([('took', 1), ('hits', 0), ('results', [])])
             return rv, 200
 
         if scroll_id:
             try:
-                res = es.scroll(scroll_id, scroll=SCROLL_LIFETIME)
+                res = es.scroll(scroll_id=scroll_id, scroll=SCROLL_LIFETIME)
             except elasticsearch.exceptions.NotFoundError:
                 pass
 
         took = ms_to_s(res['took'])
         total_hits = res['hits']['total']
+        total_hits = total_hits['value'] if isinstance(total_hits, dict) else total_hits
 
         results = []
 
@@ -163,17 +172,20 @@ class SearchPaged(Resource):
         parser.add_argument('votes', type=int, location=['json'])
         parser.add_argument('hide_low', type=int, choices=(
             1, 0), default=0, location=['json'])
+        parser.add_argument('include_nsfw', type=int, choices=(
+            1, 0), default=0, location=['json'])
         parser.add_argument('page', default=1, choices=(
             set(range(1, 11))), type=int, location=['json'])
         args = parser.parse_args()
 
         query_body = make_query_body(args['q'], since_date=args['since'], hide_low=bool(args['hide_low']),
-                                     user_sort=args['sort'], votes=args['votes'])
+                                     user_sort=args['sort'], votes=args['votes'],
+                                     include_nsfw=bool(args['include_nsfw']))
         query_body['from'] = (args['page'] - 1) * RESULT_PAGE_SIZE
 
         try:
             res = es.search(index=ES_INDEX_NAME, body=query_body)
-        except elasticsearch.ElasticsearchException:
+        except (elasticsearch.ApiError, elasticsearch.TransportError):
             # Return empty when an error occurred
             rv = OrderedDict(
                 [('took', 1), ('hits', 0), ('pages', 0), ('results', [])])
@@ -181,6 +193,7 @@ class SearchPaged(Resource):
 
         took = ms_to_s(res['took'])
         total_hits = res['hits']['total']
+        total_hits = total_hits['value'] if isinstance(total_hits, dict) else total_hits
         pages = math.ceil(total_hits / RESULT_PAGE_SIZE)
 
         results = []
