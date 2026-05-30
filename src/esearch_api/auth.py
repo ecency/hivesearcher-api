@@ -26,16 +26,22 @@ def authenticate(f):
             db_session.close()
             abort(401, code=17, message={'Authorization': 'Could not authenticate you'})
 
-        request_count = db_session.query(func.count(RequestLog.id)) \
-            .filter(RequestLog.api_key == api_key.id) \
-            .filter(RequestLog.date == now_utc_date()) \
-            .scalar()
-
         request_limit = api_key.package.request_limit
 
-        if request_limit is not None and request_count >= request_limit:
-            db_session.close()
-            abort(406, code=18, message={'Limit': 'Daily request limit reached'})
+        # Only count today's requests when a finite daily limit applies.
+        # Unlimited keys (request_limit IS NULL) skip the count entirely — it
+        # was a per-request count(*) over a multi-GB request_logs table for the
+        # busiest key, which saturated Postgres and stalled the API.
+        request_count = None
+        if request_limit is not None:
+            request_count = db_session.query(func.count(RequestLog.id)) \
+                .filter(RequestLog.api_key == api_key.id) \
+                .filter(RequestLog.date == now_utc_date()) \
+                .scalar()
+
+            if request_count >= request_limit:
+                db_session.close()
+                abort(406, code=18, message={'Limit': 'Daily request limit reached'})
 
         api_key.last_seen = now_utc()
 
