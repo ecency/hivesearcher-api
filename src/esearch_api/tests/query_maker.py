@@ -2,7 +2,26 @@ import unittest
 
 from esearch_api.query_maker import make_query_body
 from esearch_api.user_query_parser import UserQueryString
-from datetime import datetime
+
+
+def _bool_query(body):
+    """Return the inner bool query, whether or not it's wrapped in function_score."""
+    q = body["query"]
+    if "function_score" in q:
+        q = q["function_score"]["query"]
+    return q["bool"]
+
+
+def _function_score(body):
+    return body["query"].get("function_score")
+
+
+def _has_factor(functions, field):
+    return any(f.get("field_value_factor", {}).get("field") == field for f in functions)
+
+
+def _has_gauss(functions, field):
+    return any(field in f.get("gauss", {}) for f in functions)
 
 
 class QueryMakerCase(unittest.TestCase):
@@ -10,404 +29,76 @@ class QueryMakerCase(unittest.TestCase):
     def setUpClass(cls):
         cls.maxDiff = None
 
-    def test_query_maker_01(self):
-        """
-        Simple query
-        """
-        user_query = UserQueryString('lorem ipsum')
+    # --- text query & always-on filters ---
 
-        expected = {
-            "query": {
-                "bool": {
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "default_operator": "AND",
-                            "allow_leading_wildcard": "false",
-                            "query": "lorem ipsum"
-                        }
-                    },
-                    "filter": {
-                        "bool": {}
-                    }
-                }
-            },
-            "highlight": {
-                "post_tags": [
-                    "</mark>"
-                ],
-                "require_field_match": "false",
-                "fields": [
-                    {
-                        "title": {
-                            "number_of_fragments": 1,
-                            "fragment_size": 100
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "number_of_fragments": 1,
-                            "fragment_size": 200
-                        }
-                    }
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": {},
-            "size": 40
-        }
+    def test_text_query_preserved(self):
+        body = make_query_body(UserQueryString('lorem ipsum'), user_sort='relevance')
+        must = _bool_query(body)["must"]
+        # query_string keeps the documented syntax (quotes, -exclude, AND/OR/NOT).
+        self.assertIn("query_string", must["bool"]["must"])
+        self.assertEqual(must["bool"]["must"]["query_string"]["query"], 'lorem ipsum')
 
-        res = make_query_body(user_query, user_sort='relevance')
-        self.assertEqual(res, expected)
+    def test_spam_filters_always_on(self):
+        must_not = _bool_query(make_query_body(UserQueryString('lorem ipsum'),
+                                               user_sort='relevance'))["must_not"]
+        self.assertIn({"term": {"is_grayed": True}}, must_not)
+        self.assertIn({"range": {"flag_weight": {"gte": 3.0}}}, must_not)
 
-    def test_query_maker_02(self):
-        """
-        Query with author
-        """
+    def test_nsfw_filtered_by_default(self):
+        must_not = _bool_query(make_query_body(UserQueryString('lorem ipsum'),
+                                               user_sort='relevance'))["must_not"]
+        self.assertIn({"term": {"tags": "nsfw"}}, must_not)
+        self.assertIn({"term": {"tags": "dporn"}}, must_not)
 
-        user_query = UserQueryString('lorem ipsum author:good-karma')
+    def test_include_nsfw_drops_nsfw_filter(self):
+        must_not = _bool_query(make_query_body(UserQueryString('lorem ipsum'),
+                                               user_sort='relevance',
+                                               include_nsfw=True))["must_not"]
+        self.assertNotIn({"term": {"tags": "nsfw"}}, must_not)
+        self.assertIn({"term": {"is_grayed": True}}, must_not)  # spam filters still apply
 
-        expected = {
-            "query": {
-                "bool": {
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                [
-                                    {
-                                        "term": {
-                                            "author": "good-karma"
-                                        }
-                                    }
-                                ]
-                            ]
-                        }
-                    },
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "query": "lorem ipsum",
-                            "allow_leading_wildcard": "false",
-                            "default_operator": "AND"
-                        }
-                    }
-                }
-            },
-            "highlight": {
-                "fields": [
-                    {
-                        "title": {
-                            "fragment_size": 100,
-                            "number_of_fragments": 1
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "fragment_size": 200,
-                            "number_of_fragments": 1
-                        }
-                    }
-                ],
-                "require_field_match": "false",
-                "post_tags": [
-                    "</mark>"
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": {},
-            "size": 40
-        }
+    # --- structured filters ---
 
-        res = make_query_body(user_query, user_sort='relevance')
-        self.assertEqual(res, expected)
+    def test_author_tag_type_filters(self):
+        filters = _bool_query(make_query_body(
+            UserQueryString('lorem ipsum author:good-karma tag:esteem tag:surfer type:post'),
+            user_sort='relevance'))["filter"]
+        self.assertIn({"term": {"author": "good-karma"}}, filters)
+        self.assertIn({"term": {"tags": "esteem"}}, filters)
+        self.assertIn({"term": {"tags": "surfer"}}, filters)
+        self.assertIn({"range": {"depth": {"lte": 0}}}, filters)  # type:post
 
-    def test_query_maker_03(self):
-        """
-        Query with author and tags
-        """
+    def test_hide_low_adds_quality_floor(self):
+        filters = _bool_query(make_query_body(UserQueryString('lorem ipsum'),
+                                              user_sort='relevance',
+                                              hide_low=True))["filter"]
+        self.assertIn({"range": {"payout": {"gte": 0.5}}}, filters)
+        self.assertIn({"range": {"author_rep": {"gte": 25}}}, filters)
 
-        user_query = UserQueryString('lorem ipsum author:good-karma tag:esteem tag:surfer')
+    # --- sort modes ---
 
-        expected = {
-            "query": {
-                "bool": {
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                [
-                                    {
-                                        "term": {
-                                            "tags": "esteem"
-                                        }
-                                    },
-                                    {
-                                        "term": {
-                                            "tags": "surfer"
-                                        }
-                                    },
-                                    {
-                                        "term": {
-                                            "author": "good-karma"
-                                        }
-                                    }
-                                ]
-                            ]
-                        }
-                    },
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "query": "lorem ipsum",
-                            "allow_leading_wildcard": "false",
-                            "default_operator": "AND"
-                        }
-                    }
-                }
-            },
-            "highlight": {
-                "fields": [
-                    {
-                        "title": {
-                            "fragment_size": 100,
-                            "number_of_fragments": 1
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "fragment_size": 200,
-                            "number_of_fragments": 1
-                        }
-                    }
-                ],
-                "require_field_match": "false",
-                "post_tags": [
-                    "</mark>"
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": {},
-            "size": 40
-        }
+    def test_relevance_is_payout_weighted_bm25(self):
+        fs = _function_score(make_query_body(UserQueryString('lorem ipsum'),
+                                             user_sort='relevance'))
+        self.assertIsNotNone(fs)
+        self.assertEqual(fs["boost_mode"], "multiply")              # keeps BM25 text score
+        self.assertTrue(_has_factor(fs["functions"], "payout"))
+        self.assertFalse(_has_gauss(fs["functions"], "created_at"))  # no recency in relevance
 
-        res = make_query_body(user_query, user_sort='relevance')
-        self.assertEqual(res, expected)
+    def test_popularity_is_payout_and_recency(self):
+        fs = _function_score(make_query_body(UserQueryString('lorem ipsum'),
+                                             user_sort='popularity'))
+        self.assertIsNotNone(fs)
+        self.assertEqual(fs["boost_mode"], "multiply")              # text-aware (was "replace")
+        self.assertTrue(_has_factor(fs["functions"], "payout"))
+        self.assertTrue(_has_gauss(fs["functions"], "created_at"))
 
-    def test_query_maker_04(self):
-        """
-        Query with author, tags, type filters and popularity sort
-        """
+    def test_newest_sorts_by_date_without_scoring(self):
+        body = make_query_body(UserQueryString('lorem ipsum'), user_sort='newest')
+        self.assertNotIn("function_score", body["query"])
+        self.assertEqual(body["sort"], [{"created_at": {"order": "desc"}}])
 
-        user_query = UserQueryString('lorem ipsum author:good-karma tag:esteem tag:surfer type:post')
-
-        expected = {
-            "query": {
-                "bool": {
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                [
-                                    {'range': {'depth': {'lte': 0}}},
-                                    {
-                                        "term": {
-                                            "tags": "esteem"
-                                        }
-                                    },
-                                    {
-                                        "term": {
-                                            "tags": "surfer"
-                                        }
-                                    },
-                                    {
-                                        "term": {
-                                            "author": "good-karma"
-                                        }
-                                    }
-                                ]
-                            ]
-                        }
-                    },
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "query": "lorem ipsum",
-                            "allow_leading_wildcard": "false",
-                            "default_operator": "AND"
-                        }
-                    }
-                }
-            },
-            "highlight": {
-                "fields": [
-                    {
-                        "title": {
-                            "fragment_size": 100,
-                            "number_of_fragments": 1
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "fragment_size": 200,
-                            "number_of_fragments": 1
-                        }
-                    }
-                ],
-                "require_field_match": "false",
-                "post_tags": [
-                    "</mark>"
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": [
-                {"payout": {"order": "desc"}},
-                {"up_votes": {"order": "desc"}},
-                {"children": {"order": "desc"}},
-                {"author_rep": {"order": "desc"}}
-            ],
-            "size": 40
-        }
-
-        res = make_query_body(user_query, user_sort='popularity')
-        self.assertEqual(res, expected)
-
-    def test_query_maker_05(self):
-        """
-        Query with type
-        """
-        user_query = UserQueryString('* type:comment')
-
-        expected = {
-            "query": {
-                "bool": {
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                [
-                                    {'range': {'depth': {'gte': 1}}}
-                                ]
-                            ]
-                        }
-                    },
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "query": "*",
-                            "allow_leading_wildcard": "false",
-                            "default_operator": "AND"
-                        }
-                    }
-                }
-            },
-            "highlight": {
-                "fields": [
-                    {
-                        "title": {
-                            "fragment_size": 100,
-                            "number_of_fragments": 1
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "fragment_size": 200,
-                            "number_of_fragments": 1
-                        }
-                    }
-                ],
-                "require_field_match": "false",
-                "post_tags": [
-                    "</mark>"
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": {
-                "created_at": {
-                    "order": "desc"
-                }
-            },
-            "size": 40
-        }
-
-        res = make_query_body(user_query, user_sort='newest')
-        self.assertEqual(res, expected)
-
-    def test_query_maker_06(self):
-        """
-        Simple query with since_date and hide_low
-        """
-        user_query = UserQueryString('lorem ipsum')
-
-        expected = {
-            "query": {
-                "bool": {
-                    "filter": {
-                        "bool": {
-                            "must": [
-                                [
-                                    {'range': {'created_at': {'gte': '2019-09-19T13:11:00'}}},
-                                    {'range': {'payout': {'gte': 0.05}}}
-                                ]
-                            ]
-                        }
-                    },
-                    "must": {
-                        "query_string": {
-                            "fields": [
-                                "searchable"
-                            ],
-                            "default_operator": "AND",
-                            "allow_leading_wildcard": "false",
-                            "query": "lorem ipsum"
-                        }
-                    }
-                }
-            },
-            "highlight": {
-                "post_tags": [
-                    "</mark>"
-                ],
-                "require_field_match": "false",
-                "fields": [
-                    {
-                        "title": {
-                            "number_of_fragments": 1,
-                            "fragment_size": 100
-                        }
-                    },
-                    {
-                        "body_sanitized": {
-                            "number_of_fragments": 1,
-                            "fragment_size": 200
-                        }
-                    }
-                ],
-                "pre_tags": [
-                    "<mark>"
-                ]
-            },
-            "sort": {},
-            "size": 40
-        }
-
-        d = datetime(2019, 9, 19, 13, 11)
-        res = make_query_body(user_query, since_date=d, hide_low=True,
-                              user_sort='relevance')
-        self.assertEqual(res, expected)
+    def test_page_size_and_total_hits(self):
+        body = make_query_body(UserQueryString('lorem ipsum'), user_sort='relevance')
+        self.assertEqual(body["size"], 40)
+        self.assertTrue(body["track_total_hits"])

@@ -24,6 +24,18 @@ def _nsfw_must_not():
     ]
 
 
+# Score-shaping functions shared by the relevance and popularity sorts.
+# ln2p(payout) = ln(2 + payout): a gentle multiplier (~0.7 at $0, ~4 at $50)
+# that lifts valuable posts without letting payout dominate the text score.
+_PAYOUT_FACTOR = {
+    "field_value_factor": {"field": "payout", "modifier": "ln2p", "missing": 0}
+}
+# 30-day Gaussian recency decay — used only by the "popularity" sort.
+_RECENCY_30D = {
+    "gauss": {"created_at": {"origin": "now", "scale": "30d", "decay": 0.5}}
+}
+
+
 def _build_text_query(query_string):
     # query_string preserves the documented syntax: quoted phrases, -exclude,
     # AND/OR/NOT, field:value, etc. The `fields` array adds per-field boosts
@@ -91,21 +103,16 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
     outer_query = bool_query
 
     if user_sort == 'popularity':
-        # Engagement weighted by recency. Replaces the old static
-        # "payout desc" which froze the list on 2017-era posts.
+        # "Fresh + valuable": BM25 multiplied by payout and a 30-day recency
+        # decay, so results stay on-topic but the most engaging recent posts
+        # rise. (Previously boost_mode was "replace", which threw away the text
+        # score and surfaced high-payout posts that barely matched the query.)
         outer_query = {
             "function_score": {
                 "query": bool_query,
-                "functions": [
-                    {"field_value_factor": {
-                        "field": "payout", "modifier": "ln2p", "missing": 0,
-                    }},
-                    {"gauss": {"created_at": {
-                        "origin": "now", "scale": "30d", "decay": 0.5,
-                    }}},
-                ],
+                "functions": [_PAYOUT_FACTOR, _RECENCY_30D],
                 "score_mode": "multiply",
-                "boost_mode": "replace",
+                "boost_mode": "multiply",
             }
         }
     elif user_sort == 'newest':
@@ -121,7 +128,20 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
             {"payout": {"order": "desc"}},
             {"created_at": {"order": "desc"}},
         ]
-    # 'relevance' (default): BM25 from multi_match + phrase boosts.
+    else:
+        # 'relevance' (default): BM25 text score nudged by post value, so
+        # genuinely useful posts outrank bare keyword matches that have no
+        # engagement. No recency term here on purpose — adding one pulled
+        # low-quality recent posts above strong matches; use "popularity" for
+        # freshness.
+        outer_query = {
+            "function_score": {
+                "query": bool_query,
+                "functions": [_PAYOUT_FACTOR],
+                "score_mode": "multiply",
+                "boost_mode": "multiply",
+            }
+        }
 
     query_body = OrderedDict({
         "query": outer_query,
