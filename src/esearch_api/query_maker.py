@@ -1,5 +1,10 @@
 from collections import OrderedDict
-from esearch_api.constants import RESULT_PAGE_SIZE
+from esearch_api.constants import (
+    RESULT_PAGE_SIZE,
+    RELEVANCE_RECENCY_OFFSET,
+    RELEVANCE_RECENCY_SCALE,
+    RELEVANCE_RECENCY_DECAY,
+)
 
 
 # Always-on quality filters.
@@ -33,6 +38,24 @@ _PAYOUT_FACTOR = {
 # 30-day Gaussian recency decay — used only by the "popularity" sort.
 _RECENCY_30D = {
     "gauss": {"created_at": {"origin": "now", "scale": "30d", "decay": 0.5}}
+}
+# Gentle, multi-year recency decay — used only by the "relevance" sort.
+# Unlike the popularity sort's aggressive 30-day Gaussian, this is an
+# exponential decay with a grace `offset` (recent posts keep full weight) and a
+# multi-year `scale`, so it only de-prioritises genuinely old content rather
+# than chasing freshness. exp (not gauss) keeps a softer tail, so a strong
+# 9-year-old match still scores instead of dropping to ~0. It exists to
+# counteract the 2016-2018 payout inflation in ln2p(payout) — not to make
+# relevance behave like popularity. Parameters live in constants.py.
+_RELEVANCE_RECENCY = {
+    "exp": {
+        "created_at": {
+            "origin": "now",
+            "offset": RELEVANCE_RECENCY_OFFSET,
+            "scale": RELEVANCE_RECENCY_SCALE,
+            "decay": RELEVANCE_RECENCY_DECAY,
+        }
+    }
 }
 
 
@@ -129,15 +152,19 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
             {"created_at": {"order": "desc"}},
         ]
     else:
-        # 'relevance' (default): BM25 text score nudged by post value, so
-        # genuinely useful posts outrank bare keyword matches that have no
-        # engagement. No recency term here on purpose — adding one pulled
-        # low-quality recent posts above strong matches; use "popularity" for
-        # freshness.
+        # 'relevance' (default): BM25 text score is the lead signal
+        # (boost_mode="multiply"), lifted by post value and nudged down by a
+        # *gentle* multi-year recency decay. The decay only exists to stop
+        # Hive's 2016-2018 reward-era posts — whose inflated payouts dominate
+        # ln2p(payout) — from monopolising all-time results. It is far softer
+        # than the popularity sort's 30-day freshness (see _RELEVANCE_RECENCY),
+        # so strong older matches stay findable. An earlier attempt that reused
+        # the aggressive popularity decay here pulled low-quality recent posts
+        # above strong matches — hence the wide scale + grace offset.
         outer_query = {
             "function_score": {
                 "query": bool_query,
-                "functions": [_PAYOUT_FACTOR],
+                "functions": [_PAYOUT_FACTOR, _RELEVANCE_RECENCY],
                 "score_mode": "multiply",
                 "boost_mode": "multiply",
             }
