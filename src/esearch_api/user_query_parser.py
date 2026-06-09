@@ -3,9 +3,9 @@ import re
 
 class UserQueryString(object):
     author_re = r'author:([^\s]+)'
-    tags_re = 'tag:([^\s]+)'
-    type_re = 'type:([^\s]+)'
-    category_re = 'category:([^\s]+)'
+    tags_re = r'tag:([^\s]+)'
+    type_re = r'type:([^\s]+)'
+    category_re = r'category:([^\s]+)'
 
     @staticmethod
     def escape_special(term):
