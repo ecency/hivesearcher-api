@@ -1,5 +1,6 @@
 import unittest
 
+from esearch_api.constants import RELEVANCE_RECENCY_OFFSET, RELEVANCE_RECENCY_SCALE
 from esearch_api.query_maker import make_query_body
 from esearch_api.user_query_parser import UserQueryString
 
@@ -22,6 +23,14 @@ def _has_factor(functions, field):
 
 def _has_gauss(functions, field):
     return any(field in f.get("gauss", {}) for f in functions)
+
+
+def _has_exp(functions, field):
+    return any(field in f.get("exp", {}) for f in functions)
+
+
+def _exp_decay(functions, field):
+    return next(f["exp"][field] for f in functions if field in f.get("exp", {}))
 
 
 class QueryMakerCase(unittest.TestCase):
@@ -77,13 +86,25 @@ class QueryMakerCase(unittest.TestCase):
 
     # --- sort modes ---
 
-    def test_relevance_is_payout_weighted_bm25(self):
+    def test_relevance_is_payout_weighted_bm25_with_gentle_recency(self):
         fs = _function_score(make_query_body(UserQueryString('lorem ipsum'),
                                              user_sort='relevance'))
         self.assertIsNotNone(fs)
         self.assertEqual(fs["boost_mode"], "multiply")              # keeps BM25 text score
         self.assertTrue(_has_factor(fs["functions"], "payout"))
-        self.assertFalse(_has_gauss(fs["functions"], "created_at"))  # no recency in relevance
+        # Gentle multi-year exp decay counteracts the 2016-18 payout era-bias...
+        self.assertTrue(_has_exp(fs["functions"], "created_at"))
+        # ...but NOT the popularity sort's aggressive 30-day Gaussian.
+        self.assertFalse(_has_gauss(fs["functions"], "created_at"))
+
+    def test_relevance_recency_is_gentle_and_tunable(self):
+        fs = _function_score(make_query_body(UserQueryString('lorem ipsum'),
+                                             user_sort='relevance'))
+        decay = _exp_decay(fs["functions"], "created_at")
+        # Wide scale + grace offset (from constants) = "don't bury old gems",
+        # which is what keeps relevance from collapsing into the popularity sort.
+        self.assertEqual(decay["offset"], RELEVANCE_RECENCY_OFFSET)
+        self.assertEqual(decay["scale"], RELEVANCE_RECENCY_SCALE)
 
     def test_popularity_is_payout_and_recency(self):
         fs = _function_score(make_query_body(UserQueryString('lorem ipsum'),
@@ -92,6 +113,17 @@ class QueryMakerCase(unittest.TestCase):
         self.assertEqual(fs["boost_mode"], "multiply")              # text-aware (was "replace")
         self.assertTrue(_has_factor(fs["functions"], "payout"))
         self.assertTrue(_has_gauss(fs["functions"], "created_at"))
+
+    def test_relevance_and_popularity_use_distinct_recency(self):
+        # The two value-aware sorts must not converge on the same algorithm:
+        # popularity chases freshness (fast 30-day Gaussian); relevance only
+        # de-prioritises genuinely old content (gentle multi-year exp).
+        rel = _function_score(make_query_body(UserQueryString('x'), user_sort='relevance'))
+        pop = _function_score(make_query_body(UserQueryString('x'), user_sort='popularity'))
+        self.assertTrue(_has_exp(rel["functions"], "created_at"))
+        self.assertFalse(_has_gauss(rel["functions"], "created_at"))
+        self.assertTrue(_has_gauss(pop["functions"], "created_at"))
+        self.assertFalse(_has_exp(pop["functions"], "created_at"))
 
     def test_newest_sorts_by_date_without_scoring(self):
         body = make_query_body(UserQueryString('lorem ipsum'), user_sort='newest')
