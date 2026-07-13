@@ -19,11 +19,23 @@ def authenticate(f):
         db_session = session_maker()
 
         api_key = db_session.query(ApiKey) \
-            .filter(ApiKey.secret == args['Authorization']) \
-            .filter(ApiKey.status == API_KEY_STATUS_ON).first()
+            .filter(ApiKey.secret == args['Authorization']).first()
 
-        if api_key is None:
+        if api_key is None or api_key.status != API_KEY_STATUS_ON:
+            # Keys lapse automatically after 90 days of inactivity. Without a
+            # distinct message the holder gets the generic auth failure, which
+            # reads as "bad token" and sends them debugging the wrong thing.
+            # An expired key does not block /gen_key (that only rejects when an
+            # ON key already exists), so renewing is self-service.
+            # Any other non-ON status stays generic on purpose.
+            is_expired = api_key is not None and api_key.status == API_KEY_STATUS_EXPIRED
             db_session.close()
+
+            if is_expired:
+                abort(401, code=19, message={'Authorization':
+                    'API key expired after 90 days of inactivity. '
+                    'Request a new key at https://hivesearcher.com'})
+
             abort(401, code=17, message={'Authorization': 'Could not authenticate you'})
 
         request_limit = api_key.package.request_limit
