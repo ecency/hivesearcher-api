@@ -24,9 +24,9 @@ def assert_env_vars(*args):
 
 def random_alphanum(length):
     import string
-    import random
+    import secrets
 
     chars = string.ascii_letters + string.digits
 
-    return ''.join((random.choice(chars)) for x in range(length))
+    return ''.join(secrets.choice(chars) for x in range(length))
 
