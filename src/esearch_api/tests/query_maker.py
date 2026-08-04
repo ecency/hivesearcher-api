@@ -84,6 +84,82 @@ class QueryMakerCase(unittest.TestCase):
         self.assertIn({"range": {"payout": {"gte": 0.5}}}, filters)
         self.assertIn({"range": {"author_rep": {"gte": 25}}}, filters)
 
+    # --- filter-only queries (no free text) ---
+
+    def test_filter_only_uses_match_all(self):
+        # "Everything by @user": an empty query_string query matches nothing,
+        # so the term filters have to select the result set on their own.
+        bool_q = _bool_query(make_query_body(UserQueryString('author:good-karma'),
+                                             user_sort='relevance'))
+        self.assertEqual(bool_q["must"], {"match_all": {}})
+        self.assertIn({"term": {"author": "good-karma"}}, bool_q["filter"])
+
+    def test_filter_only_by_tag_and_category(self):
+        for q, expected_filter in [('tag:esteem', {"term": {"tags": "esteem"}}),
+                                   ('category:hive-125125',
+                                    {"term": {"category": "hive-125125"}})]:
+            bool_q = _bool_query(make_query_body(UserQueryString(q), user_sort='relevance'))
+            self.assertEqual(bool_q["must"], {"match_all": {}})
+            self.assertIn(expected_filter, bool_q["filter"])
+
+    def test_filter_only_keeps_ordering_and_spam_filters(self):
+        body = make_query_body(UserQueryString('author:good-karma'), user_sort='relevance')
+        fs = _function_score(body)
+        # Without a text score, payout x recency is all the ordering there is.
+        self.assertIsNotNone(fs)
+        self.assertTrue(_has_factor(fs["functions"], "payout"))
+        self.assertTrue(_has_exp(fs["functions"], "created_at"))
+        self.assertIn({"term": {"is_grayed": True}}, _bool_query(body)["must_not"])
+        self.assertTrue(body["track_total_hits"])
+
+    def test_highlight_only_when_the_user_typed_something(self):
+        # require_field_match is off, so the highlighter also receives the terms
+        # from the FILTER clauses. Left in place, a bare tag:travel would come
+        # back with "travel" marked up in the title and a body fragment centred
+        # on that word, offered to the user as a match for a term they never
+        # searched for.
+        self.assertNotIn("highlight", make_query_body(UserQueryString('tag:travel')))
+        self.assertNotIn("highlight", make_query_body(UserQueryString('author:good-karma')))
+
+        with_text = make_query_body(UserQueryString('lorem author:good-karma'))
+        self.assertIn("highlight", with_text)
+        self.assertFalse(with_text["highlight"]["require_field_match"])
+
+    def test_filter_only_newest_sort_unchanged(self):
+        body = make_query_body(UserQueryString('author:good-karma'), user_sort='newest')
+        self.assertEqual(_bool_query(body)["must"], {"match_all": {}})
+        self.assertNotIn("function_score", body["query"])
+        self.assertEqual(body["sort"], [{"created_at": {"order": "desc"}}])
+
+    def test_match_all_branch_leaves_the_filters_alone(self):
+        # match_all replaces `must` and nothing else. Everything that actually
+        # selects documents - author, tags, category, type, the quality floor,
+        # the spam/nsfw exclusions - has to come out identical to the same
+        # query with free text in front of it. Tags are comma joined here
+        # because that is the single token the clients send.
+        q = 'author:good-karma tag:esteem,surfer category:hive-125125 type:post'
+        filter_only = _bool_query(make_query_body(UserQueryString(q),
+                                                  user_sort='relevance', hide_low=True))
+        with_text = _bool_query(make_query_body(UserQueryString('lorem ' + q),
+                                                user_sort='relevance', hide_low=True))
+
+        self.assertEqual(filter_only["filter"], with_text["filter"])
+        self.assertEqual(filter_only["must_not"], with_text["must_not"])
+        self.assertEqual(filter_only["must"], {"match_all": {}})
+        self.assertNotEqual(with_text["must"], {"match_all": {}})
+
+        self.assertIn({"term": {"author": "good-karma"}}, filter_only["filter"])
+        self.assertIn({"term": {"tags": "esteem"}}, filter_only["filter"])
+        self.assertIn({"term": {"tags": "surfer"}}, filter_only["filter"])
+        self.assertIn({"term": {"category": "hive-125125"}}, filter_only["filter"])
+        self.assertIn({"range": {"depth": {"lte": 0}}}, filter_only["filter"])
+
+    def test_free_text_does_not_use_match_all(self):
+        must = _bool_query(make_query_body(UserQueryString('lorem author:good-karma'),
+                                           user_sort='relevance'))["must"]
+        self.assertNotIn("match_all", must)
+        self.assertEqual(must["bool"]["must"]["query_string"]["query"], 'lorem')
+
     # --- sort modes ---
 
     def test_relevance_is_payout_weighted_bm25_with_gentle_recency(self):

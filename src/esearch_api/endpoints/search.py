@@ -47,7 +47,7 @@ def query_validator(q):
         raise ValueError('Query required')
 
     if len(q) > 100:
-        raise ValueError('Query string too long! Max 50 characters.')
+        raise ValueError('Query string too long! Max 100 characters.')
 
     parsed = UserQueryString(q)
 
@@ -57,8 +57,16 @@ def query_validator(q):
     if parsed.type is not None and parsed.type not in ['post', 'comment']:
         raise ValueError('Type must be "comment" or "post"')
 
-    if parsed.query_string == '':
-        raise ValueError('Parsed query is empty!')
+    # A query with no free text left after parsing is still valid as long as a
+    # selective filter narrows the index: everything by an author, in a
+    # category, or under a tag. type: is not selective - on its own it matches
+    # every post (or every comment) and, with track_total_hits, counts them
+    # all - so it stays rejected, as does a query with nothing in it.
+    is_selective = bool(parsed.author or parsed.category or parsed.tags)
+
+    if parsed.query_string == '' and not is_selective:
+        raise ValueError('Query is empty! Provide search terms, or an author, '
+                         'category or tag to filter by.')
 
     return parsed
 
