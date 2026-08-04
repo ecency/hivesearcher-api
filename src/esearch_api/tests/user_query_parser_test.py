@@ -72,3 +72,29 @@ class UserQueryStringCase(unittest.TestCase):
         s = UserQueryString(q)
 
         self.assertEqual(s.query_string, 'lorem\&ipsum dolor\^ sit \!amet lepresum')
+
+    def test_token_must_start_a_word(self):
+        """A token glued to a preceding word is ordinary text, not a filter."""
+        q = UserQueryString('prototype:v2')
+        self.assertIsNone(q.type)
+        self.assertEqual(q.query_string, UserQueryString.escape_special('prototype:v2'))
+
+        q = UserQueryString('subcategory:hive-1')
+        self.assertIsNone(q.category)
+        self.assertEqual(q.query_string, UserQueryString.escape_special('subcategory:hive-1'))
+
+        q = UserQueryString('filetype:pdf hive')
+        self.assertIsNone(q.type)
+        self.assertEqual(q.query_string, UserQueryString.escape_special('filetype:pdf hive'))
+
+    def test_real_token_beside_a_lookalike(self):
+        """The lookalike stays text and the real token still filters."""
+        q = UserQueryString('prototype:v2 type:post')
+        self.assertEqual(q.type, 'post')
+        self.assertEqual(q.query_string, UserQueryString.escape_special('prototype:v2'))
+
+    def test_removing_a_token_keeps_words_apart(self):
+        """Stripping a mid-query token must not join its neighbours."""
+        q = UserQueryString('foo tag:a,b bar')
+        self.assertEqual(q.tags, ['a', 'b'])
+        self.assertEqual(q.query_string, 'foo bar')

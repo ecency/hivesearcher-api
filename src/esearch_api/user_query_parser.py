@@ -2,10 +2,16 @@ import re
 
 
 class UserQueryString(object):
-    author_re = r'author:([^\s]+)'
-    tags_re = r'tag:([^\s]+)'
-    type_re = r'type:([^\s]+)'
-    category_re = r'category:([^\s]+)'
+    # A token only counts at the start of the query or after whitespace. Left
+    # unanchored these matched inside ordinary words: 'prototype:v2' parsed as
+    # type='v2' and was rejected as an invalid type, and 'subcategory:hive-1'
+    # filtered on category='hive-1' with a stray 'sub' left as required text.
+    # The boundary is captured rather than looked behind so clean_query_string
+    # can put it back, keeping the surrounding words separated.
+    author_re = r'(^|\s)author:([^\s]+)'
+    tags_re = r'(^|\s)tag:([^\s]+)'
+    type_re = r'(^|\s)type:([^\s]+)'
+    category_re = r'(^|\s)category:([^\s]+)'
 
     @staticmethod
     def escape_special(term):
@@ -57,13 +63,13 @@ class UserQueryString(object):
         matches = re.findall(self.author_re, self.query_string)
 
         if len(matches):
-            self.author = matches[0]
+            self.author = matches[0][1]
 
     def grab_tags(self):
         matches = re.findall(self.tags_re, self.query_string)
 
         if len(matches):
-            tags = ','.join(matches)
+            tags = ','.join(value for _, value in matches)
             self.tags = sorted(list(set([x for x in tags.split(',') if len(x.strip()) > 0])),
                                reverse=False)
 
@@ -71,17 +77,19 @@ class UserQueryString(object):
         matches = re.findall(self.type_re, self.query_string)
 
         if len(matches):
-            self.type = matches[0]
+            self.type = matches[0][1]
 
     def grab_category(self):
         matches = re.findall(self.category_re, self.query_string)
 
         if len(matches):
-            self.category = matches[0]
+            self.category = matches[0][1]
 
     def clean_query_string(self):
         for r in [self.author_re, self.tags_re, self.type_re, self.category_re]:
-            self.query_string = re.sub(r, '', self.query_string).strip()
+            # Keep the captured boundary so the words either side of a removed
+            # token do not run together.
+            self.query_string = re.sub(r, r'\1', self.query_string).strip()
 
         while '  ' in self.query_string:
             self.query_string = self.query_string.replace('  ', ' ')
