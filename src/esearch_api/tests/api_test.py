@@ -63,25 +63,34 @@ class ApiTestCase(unittest.TestCase):
 
     def test_03(self):
         """
-        Should raise 400. Query will be empty after parse.
+        Should raise 400. Empty after parse and type: alone is not selective.
         """
         rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
-                           data=json.dumps(dict(q='author:talhasch tag:esteem')),
+                           data=json.dumps(dict(q='type:post')),
                            content_type='application/json')
 
         self.assertEqual(rv.status_code, 400)
 
     def test_04(self):
         """
-        Should raise 400. Query will be empty after parse.
+        Should accept a filter-only query. Empty after parse, but selective.
+
+        Asserts on the payload, not just the status: an Elasticsearch error is
+        caught in Search.post and answered with 200 and an empty result set, so
+        a status-only assertion stays green even when the match_all body is
+        malformed and every filter-only search returns nothing.
         """
         rv = self.app.post('/search',
                            headers=dict(Authorization=self.auth_token),
                            data=json.dumps(dict(q='author:talhasch tag:esteem')),
                            content_type='application/json')
 
-        self.assertEqual(rv.status_code, 400)
+        self.assertEqual(rv.status_code, 200)
+
+        rv_json = json.loads(rv.data)
+        self.assertGreater(rv_json['hits'], 0)
+        self.assertGreater(len(rv_json['results']), 0)
 
     def test_05(self):
         """

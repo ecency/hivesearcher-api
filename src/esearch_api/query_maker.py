@@ -114,9 +114,17 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
     if not include_nsfw:
         must_not.extend(_nsfw_must_not())
 
+    # Filter-only search (e.g. "everything by @user"): there is no free text
+    # left after parsing, and a query_string query with an empty query matches
+    # nothing at all. match_all hands the selection over to the term filters
+    # above, and the function_score branches below still order the result set
+    # by payout and recency.
+    has_text = bool(user_query.query_string)
+    must = _build_text_query(user_query.query_string) if has_text else {"match_all": {}}
+
     bool_query = {
         "bool": {
-            "must": _build_text_query(user_query.query_string),
+            "must": must,
             "filter": filters,
             "must_not": must_not,
         }
@@ -172,7 +180,19 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
 
     query_body = OrderedDict({
         "query": outer_query,
-        "highlight": {
+        "sort": sort,
+        "size": RESULT_PAGE_SIZE,
+        "track_total_hits": True,
+    })
+
+    # Only highlight when there is something the user actually typed. With
+    # require_field_match off, Lucene hands the highlighter the terms from the
+    # FILTER clauses too, so a bare tag:travel would come back with "travel"
+    # marked up and a body fragment centred on wherever that word happens to
+    # appear - presented as a match for a search term that was never entered.
+    # Skipping the block also skips re-analysing body_sanitized for every hit.
+    if has_text:
+        query_body["highlight"] = {
             "require_field_match": False,
             "pre_tags": ["<mark>"],
             "post_tags": ["</mark>"],
@@ -180,10 +200,6 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
                 {"title": {"fragment_size": 100, "number_of_fragments": 1}},
                 {"body_sanitized": {"fragment_size": 200, "number_of_fragments": 1}},
             ],
-        },
-        "sort": sort,
-        "size": RESULT_PAGE_SIZE,
-        "track_total_hits": True,
-    })
+        }
 
     return dict(query_body)
