@@ -210,3 +210,25 @@ class QueryMakerCase(unittest.TestCase):
         body = make_query_body(UserQueryString('lorem ipsum'), user_sort='relevance')
         self.assertEqual(body["size"], 40)
         self.assertTrue(body["track_total_hits"])
+
+    def test_popularity_breaks_score_ties_by_payout(self):
+        # The 30d Gaussian underflows to 0.0f past ~13 months, so without a
+        # tiebreak an all-old result set comes back in index order and payout
+        # stops mattering entirely.
+        body = make_query_body(UserQueryString('author:good-karma'), user_sort='popularity')
+        self.assertEqual(body["sort"], [
+            {"_score": {"order": "desc"}},
+            {"payout": {"order": "desc"}},
+            {"created_at": {"order": "desc"}},
+        ])
+
+    def test_other_sorts_keep_their_own_ordering(self):
+        # _score first means the tiebreak only applies once scores tie, and the
+        # other branches are untouched by it.
+        self.assertEqual(
+            make_query_body(UserQueryString('lorem'), user_sort='newest')["sort"],
+            [{"created_at": {"order": "desc"}}])
+        self.assertEqual(make_query_body(UserQueryString('lorem'), user_sort='relevance')["sort"], [])
+        self.assertEqual(
+            make_query_body(UserQueryString('lorem'), user_sort='children')["sort"],
+            [{"children": {"order": "desc"}}, {"created_at": {"order": "desc"}}])
