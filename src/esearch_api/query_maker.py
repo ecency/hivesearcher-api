@@ -146,6 +146,23 @@ def make_query_body(user_query, since_date=None, hide_low=False, user_sort=None,
                 "boost_mode": "multiply",
             }
         }
+        # The 30-day Gaussian is steep enough to underflow: 0.5^((age/30)^2) is
+        # ~2.5e-45 at one year and casts to exactly 0.0f past ~13 months, so a
+        # result set that is entirely old scores 0 throughout and comes back in
+        # index order with payout having no say at all. Measured on the live
+        # index: every one of one author's 4,815 pre-2020 posts scored 0.0, and
+        # a $194 post ranked below a $0.81 one.
+        #
+        # The explicit _score first keeps the ranking above identical wherever
+        # scores still discriminate (verified: same top 10 for a normal text
+        # query, with and without this). payout then orders the decayed tail,
+        # which is what "popularity" means once recency has stopped saying
+        # anything, and created_at makes the order deterministic for scrolling.
+        sort = [
+            {"_score": {"order": "desc"}},
+            {"payout": {"order": "desc"}},
+            {"created_at": {"order": "desc"}},
+        ]
     elif user_sort == 'newest':
         sort = [{"created_at": {"order": "desc"}}]
     elif user_sort == 'children':
