@@ -87,7 +87,9 @@ class Similar(Resource):
         except (elasticsearch.ApiError, elasticsearch.TransportError):
             # Log instead of silently returning empty so failures stay visible.
             logger.exception('es similar failed')
-            return OrderedDict([('took', 1), ('hits', 0), ('results', [])]), 200
+            # X-Accel-Expires: 0 keeps the nginx /similar cache from storing
+            # this empty fallback as if it were a real answer.
+            return OrderedDict([('took', 1), ('hits', 0), ('results', [])]), 200, {'X-Accel-Expires': '0'}
 
         took = ms_to_s(res['took'])
         total_hits = res['hits']['total']
@@ -95,8 +97,12 @@ class Similar(Resource):
 
         results = [make_result(hit) for hit in res['hits']['hits']]
 
+        # nginx caches /similar for a day; an empty answer (new post, thin
+        # index window) gets only 10 minutes so it can fill in soon.
+        headers = {} if results else {'X-Accel-Expires': '600'}
+
         return OrderedDict([
             ('took', took),
             ('hits', total_hits),
             ('results', results),
-        ]), 200
+        ]), 200, headers
